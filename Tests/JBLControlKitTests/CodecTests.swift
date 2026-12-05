@@ -71,6 +71,35 @@ import Testing
     #expect(write == bytes("AA 97 00 0E C1 C1 06 05 01 01 02 FE 03 00 04 03 05 FA"))
 }
 
+@Test func go4PresetSelectUsesLongFrame() throws {
+    // Captured from JBL One (Bluetooth HCI log): preset writes are `AA 97 00 65 <category> <100 bytes>`,
+    // where the 100 bytes match the tail of the speaker's own AA 99 reply for that preset.
+    let model = try #require(Catalog.model(0x20E4))
+    let codec = EQCodec(model: model)
+    let expectedHeads: [(String, UInt8, String)] = [
+        ("Signature", 0x06, "00 00 00 20 62 ED 6B C0"),
+        ("Chill", 0x22, "50 F4 EB 1F FB A4 FC C0"),
+        ("Vocal", 0x03, "75 9C E3 1F F0 DD E2 C0"),
+        ("Energetic", 0x08, "A9 75 F4 1F 96 70 91 C0"),
+    ]
+    for (name, category, head) in expectedHeads {
+        let preset = try #require(model.presets.first { $0.name == name })
+        #expect(preset.category == category)
+        let write = try #require(codec.select(preset, customGains: [4, 1, -1, 1, 2]).first)
+        #expect(write.count == 4 + 101, Comment(rawValue: name))
+        let expected = bytes("AA 97 00 65 " + String(format: "%02X", category) + " " + head)
+        #expect(Data(write.prefix(13)) == expected, Comment(rawValue: name))
+    }
+}
+
+@Test func levelsPresetsOnUnconfirmedModelKeepShortFrame() throws {
+    // Xtreme 4 has no captured blocks yet, so it keeps the old custom-style frame.
+    let model = try #require(Catalog.model(0x20DC))
+    let preset = try #require(model.presets.first)
+    let write = try #require(EQCodec(model: model).select(preset, customGains: [1, -2, 0, 3, -6]).first)
+    #expect(Data(write.prefix(7)) == bytes("AA 97 00 0E 06 C1 06"))
+}
+
 @Test func legacySimpleWriteAndReply() throws {
     let model = try #require(Catalog.model(0x2040))
     let codec = EQCodec(model: model)

@@ -41,6 +41,9 @@ public struct EQCodec: Sendable {
         case .legacyParametric:
             return [Frame.setEQ(category: preset.category, bands: preset.bands).encoded]
         case .legacyLevels:
+            if let block = LevelsPresets.block(productID: model.productID, category: preset.category) {
+                return [Frame(.setAdvancedEQ, [preset.category] + block).encoded]
+            }
             return [levelsFrame(active: preset.category, gains: customGains).encoded]
         case .protocol4Parametric:
             guard let mapped = P4EQ.categoryMap[preset.category], preset.bands.count == 7 else { return [] }
