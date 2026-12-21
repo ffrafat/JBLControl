@@ -146,6 +146,14 @@ public sealed class SpeakerManager : ObservableObject, IAsyncDisposable
     public IReadOnlyList<TrafficEntry> Traffic => traffic;
     public List<string> GattSummary { get; } = new();
 
+    /// <summary>Connection steps and failures, for the diagnostics report: without them a speaker stuck on
+    /// "connecting" leaves an empty report.</summary>
+    private readonly List<(DateTimeOffset Date, string Event)> connectionLog = new();
+    public IReadOnlyList<(DateTimeOffset Date, string Event)> ConnectionLog => connectionLog;
+
+    /// <summary>Set when the adapter has no Bluetooth LE (older PCs): shown instead of "Bluetooth is off".</summary>
+    public bool LowEnergyUnsupported { get; private set; }
+
     public bool AllowExperimentalWrites
     {
         get => prefs.AllowExperimentalWrites;
@@ -192,6 +200,8 @@ public sealed class SpeakerManager : ObservableObject, IAsyncDisposable
         var adapter = await BluetoothAdapter.GetDefaultAsync();
         if (adapter is null || !adapter.IsLowEnergySupported)
         {
+            LowEnergyUnsupported = adapter is not null;
+            Note(adapter is null ? "no Bluetooth adapter found" : "this adapter doesn't support Bluetooth LE");
             Status = SpeakerStatus.BluetoothOff;
             return;
         }
@@ -442,6 +452,8 @@ public sealed class SpeakerManager : ObservableObject, IAsyncDisposable
             string uuid16 = $"{data[1]:X2}{data[0]:X2}"; // little-endian on the wire
             summary[$"serviceData.{uuid16}"] = Hex(data[2..]);
             if (Jbl.AdvertisedServiceIds.Contains(uuid16)) hasJblServiceData = true;
+            // Newer models (Go 5, Boombox 4, Essential 3 SE) carry the product ID here instead of in manufacturer data.
+            if (pid is null && uuid16 == "FDDF") pid = Jbl.ProductIdFromServiceData(data[2..]);
         }
 
         string advertisedName = ad.LocalName ?? "";
@@ -567,6 +579,7 @@ public sealed class SpeakerManager : ObservableObject, IAsyncDisposable
             DiscoveredChanged();
         }
         Debug.WriteLine($"[ble] connecting to {address:X12}");
+        Note("connecting");
         _ = ConnectAsync(address, ++connectAttempt);
     }
 
@@ -590,6 +603,7 @@ public sealed class SpeakerManager : ObservableObject, IAsyncDisposable
             }
             device = dev;
             dev.ConnectionStatusChanged += OnConnectionStatusChanged;
+            Note("device resolved; opening GATT session");
 
             // Keeps the link up while we hold it, instead of Windows dropping it when idle.
             var gatt = await GattSession.FromDeviceIdAsync(dev.BluetoothDeviceId);
@@ -600,6 +614,7 @@ public sealed class SpeakerManager : ObservableObject, IAsyncDisposable
             }
             session = gatt;
             gatt.MaintainConnection = true;
+            Note("discovering the control service");
 
             var services = await dev.GetGattServicesForUuidAsync(Guid.Parse(Jbl.ServiceUuid), BluetoothCacheMode.Uncached);
             if (attempt != connectAttempt) return;
@@ -623,6 +638,7 @@ public sealed class SpeakerManager : ObservableObject, IAsyncDisposable
             rx = rxResult.Characteristics[0];
 
             rx.ValueChanged += OnValueChanged;
+            Note("turning on notifications");
             var notify = await rx.WriteClientCharacteristicConfigurationDescriptorAsync(
                 GattClientCharacteristicConfigurationDescriptorValue.Notify);
             if (attempt != connectAttempt) return;
@@ -633,6 +649,7 @@ public sealed class SpeakerManager : ObservableObject, IAsyncDisposable
             }
 
             Debug.WriteLine("[ble] control channel ready");
+            Note("control channel ready");
             if (!browsing) StopScan();
             var advertised = discovered.FirstOrDefault(s => s.Address == address);
             Remember(advertised?.Name, advertised?.ProductId ?? ProductId, address);
@@ -674,6 +691,7 @@ public sealed class SpeakerManager : ObservableObject, IAsyncDisposable
     {
         if (attempt != connectAttempt) return;
         Debug.WriteLine($"[ble] {reason}");
+        Note(reason);
         connectAttempt++;
         Teardown();
         activeAddress = null;
@@ -699,6 +717,7 @@ public sealed class SpeakerManager : ObservableObject, IAsyncDisposable
         {
             if (sender != device || state != BluetoothConnectionStatus.Disconnected || Status != SpeakerStatus.Connected) return;
             Debug.WriteLine("[ble] disconnected");
+            Note("disconnected");
             Reconnect();
         });
     }
@@ -932,6 +951,12 @@ public sealed class SpeakerManager : ObservableObject, IAsyncDisposable
     }
 
     // MARK: Diagnostics
+
+    private void Note(string text)
+    {
+        connectionLog.Add((DateTimeOffset.Now, text));
+        if (connectionLog.Count > 40) connectionLog.RemoveRange(0, connectionLog.Count - 40);
+    }
 
     private void Record(Direction direction, byte[] data)
     {

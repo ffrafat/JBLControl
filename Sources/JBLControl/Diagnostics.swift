@@ -35,6 +35,11 @@ enum Diagnostics {
             lines.append("\(s.model?.name ?? "unknown") pid=\(s.productID.map { String(format: "%04X", $0) } ?? "?") "
                 + s.advertisement.sorted { $0.key < $1.key }.map { "\($0.key)=\($0.value)" }.joined(separator: " "))
         }
+        lines += ["```", "", "### Connection log", "```"]
+        let logStart = speaker.connectionLog.first?.date ?? .now
+        for entry in speaker.connectionLog {
+            lines.append(String(format: "%7.2f ", entry.date.timeIntervalSince(logStart)) + entry.event)
+        }
         lines += ["```", "", "### GATT", "```"] + speaker.gattSummary + ["```", "", "### Traffic (most recent last)", "```"]
 
         let start = speaker.traffic.first?.date ?? .now

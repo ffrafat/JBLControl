@@ -88,6 +88,22 @@ public class ProtocolTests
         Assert.Null(Jbl.ProductId(Bytes("4C 00 07 21")));
     }
 
+    // FDDF service data from user reports (issues 6, 13, 20, 23): these models send no manufacturer data.
+    [Fact]
+    public void FddfServiceDataYieldsProductId()
+    {
+        Assert.Equal((ushort)0x2168, Jbl.ProductIdFromServiceData(Bytes("68 21 C0 D7 05 CA 58 73 6A 19 80 90 C0 40 00 00"))); // Go 5
+        Assert.Equal((ushort)0x214E, Jbl.ProductIdFromServiceData(Bytes("4E 21 C0 D7 00 70 53 B5 01 2A 80 90 C0 40 00 00"))); // Boombox 4
+        Assert.Equal((ushort)0x218A, Jbl.ProductIdFromServiceData(Bytes("8A 21 C0 D7 26 A0 11 40 CB 5F 80 90 C0 40 00 00"))); // Charge Essential 3 SE
+        Assert.Equal((ushort)0x2185, Jbl.ProductIdFromServiceData(Bytes("85 21 C0 D7 26 66 E3 42 29 B7 80 90 C0 40 00 00"))); // Flip Essential 3 SE
+        Assert.Equal("JBL Go 5", Catalog.Model(0x2168)?.Name);
+        Assert.Equal("JBL Boombox 4", Catalog.Model(0x214E)?.Name);
+        // Unknown IDs (PartyBox Club 120, issue 26), short and empty data are ignored.
+        Assert.Null(Jbl.ProductIdFromServiceData(Bytes("E2 20 01 D0 34 8F 22 18")));
+        Assert.Null(Jbl.ProductIdFromServiceData(Bytes("68")));
+        Assert.Null(Jbl.ProductIdFromServiceData(Array.Empty<byte>()));
+    }
+
     [Fact]
     public void ResponseOfFlatCurveIsZeroAndBoostShows()
     {

@@ -27,6 +27,18 @@ public static class Jbl
         if (company != HarmanCompanyId) return null;
         return (ushort)(manufacturerData[2] | (manufacturerData[3] << 8));
     }
+
+    /// <summary>
+    /// Product ID from <c>FDDF</c> service data, for speakers that advertise no manufacturer data
+    /// (Go 5, Boombox 4, the Essential 3 SE models): <c>PID little-endian | …</c>, e.g. <c>68 21 C0 D7 …</c> → <c>0x2168</c>.
+    /// Only a product ID the catalog knows is accepted, since the other bytes aren't understood yet.
+    /// </summary>
+    public static ushort? ProductIdFromServiceData(byte[] serviceData)
+    {
+        if (serviceData.Length < 2) return null;
+        ushort pid = (ushort)(serviceData[0] | (serviceData[1] << 8));
+        return Catalog.Model(pid) is not null ? pid : null;
+    }
 }
 
 public enum Command : byte

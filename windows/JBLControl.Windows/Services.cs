@@ -174,6 +174,7 @@ public static class Diagnostics
             lines.Add($"- Model: unknown PID `{pid:X4}`");
         }
         lines.Add($"- Status: {Camel(speaker.Status.ToString())}");
+        if (speaker.LowEnergyUnsupported) lines.Add("- Bluetooth LE: not supported by this PC's adapter");
         if (speaker.Firmware is { } firmware) lines.Add($"- Firmware: {firmware}");
         if (speaker.Battery is { } battery) lines.Add($"- Battery: {battery}%{(speaker.Charging ? " (charging)" : "")}");
         if (speaker.Eq is { } eq)
@@ -184,6 +185,12 @@ public static class Diagnostics
         {
             lines.Add($"{s.Model?.Name ?? "unknown"} pid={(s.ProductId is { } p ? p.ToString("X4") : "?")} "
                 + string.Join(" ", s.Advertisement.OrderBy(kv => kv.Key, StringComparer.Ordinal).Select(kv => $"{kv.Key}={kv.Value}")));
+        }
+        lines.AddRange(new[] { "```", "", "### Connection log", "```" });
+        var logStart = speaker.ConnectionLog.Count > 0 ? speaker.ConnectionLog[0].Date : DateTimeOffset.Now;
+        foreach (var (date, text) in speaker.ConnectionLog)
+        {
+            lines.Add($"{(date - logStart).TotalSeconds.ToString("0.00", inv).PadLeft(7)} {text}");
         }
         lines.AddRange(new[] { "```", "", "### GATT", "```" });
         lines.AddRange(speaker.GattSummary);

@@ -19,6 +19,16 @@ public enum JBL {
         guard b.count >= 4, UInt16(b[0]) | UInt16(b[1]) << 8 == harmanCompanyID else { return nil }
         return UInt16(b[2]) | UInt16(b[3]) << 8
     }
+
+    /// Product ID from `FDDF` service data, for speakers that advertise no manufacturer data
+    /// (Go 5, Boombox 4, the Essential 3 SE models): `PID little-endian | …`, e.g. `68 21 C0 D7 …` → `0x2168`.
+    /// Only a product ID the catalog knows is accepted, since the other bytes aren't understood yet.
+    public static func productID(fromServiceData data: Data) -> UInt16? {
+        let b = [UInt8](data)
+        guard b.count >= 2 else { return nil }
+        let pid = UInt16(b[0]) | UInt16(b[1]) << 8
+        return Catalog.model(pid) != nil ? pid : nil
+    }
 }
 
 public enum Command: UInt8, Sendable {

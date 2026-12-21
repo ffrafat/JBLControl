@@ -182,17 +182,21 @@ public sealed partial class SpeakerPanel : UserControl
         bool looking = speaker.Status is SpeakerStatus.Searching or SpeakerStatus.Connecting;
         SearchingIcon.Glyph = off ? "" : "";
         SearchingIcon.Opacity = off ? 0.55 : 1;
+        bool noLowEnergy = off && speaker.LowEnergyUnsupported;
         SearchingTitle.Text = speaker.Status switch
         {
+            SpeakerStatus.BluetoothOff when noLowEnergy => "This PC has no Bluetooth LE",
             SpeakerStatus.BluetoothOff => "Bluetooth is off",
             // Without a recent sighting (it was pruned), the speaker is probably off: keep looking.
             SpeakerStatus.Connecting when speaker.ConnectingName is { } n => $"Connecting to {n}…",
             _ => "Looking for JBL speakers…",
         };
-        SearchingDetail.Text = off
+        SearchingDetail.Text = noLowEnergy
+            ? "Its Bluetooth adapter is too old to control JBL speakers (Bluetooth 4.0 or later is needed). A Bluetooth 4.0+ USB adapter will work."
+            : off
             ? "Turn Bluetooth on to connect to your speaker."
             : "Turn your speaker on nearby. If JBL Portable is open on your phone, close it — the speaker takes one control connection at a time.";
-        BluetoothSettingsButton.Visibility = Vis(off);
+        BluetoothSettingsButton.Visibility = Vis(off && !noLowEnergy);
 
         var switchable = speaker.Switchable;
         bool nearby = ShowsSpeakerChips && looking && switchable.Count > 0;

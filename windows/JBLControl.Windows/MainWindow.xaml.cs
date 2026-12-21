@@ -215,7 +215,7 @@ public sealed partial class MainWindow : Window
                 bool off = speaker.Status == SpeakerStatus.BluetoothOff;
                 Nav.MenuItems.Add(new NavigationViewItem
                 {
-                    Content = off ? "Bluetooth is off" : "Looking for speakers…",
+                    Content = off ? (speaker.LowEnergyUnsupported ? "No Bluetooth LE" : "Bluetooth is off") : "Looking for speakers…",
                     Icon = new FontIcon { Glyph = off ? "" : "" },
                     IsEnabled = false,
                     SelectsOnInvoked = false,

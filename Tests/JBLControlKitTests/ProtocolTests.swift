@@ -72,6 +72,20 @@ let flip7 = Catalog.model(0x2107)!
     #expect(JBL.productID(fromManufacturerData: bytes("4C 00 07 21")) == nil)
 }
 
+// FDDF service data from user reports (issues 6, 13, 20, 23): these models send no manufacturer data.
+@Test func fddfServiceDataYieldsProductID() {
+    #expect(JBL.productID(fromServiceData: bytes("68 21 C0 D7 05 CA 58 73 6A 19 80 90 C0 40 00 00")) == 0x2168) // Go 5
+    #expect(JBL.productID(fromServiceData: bytes("4E 21 C0 D7 00 70 53 B5 01 2A 80 90 C0 40 00 00")) == 0x214E) // Boombox 4
+    #expect(JBL.productID(fromServiceData: bytes("8A 21 C0 D7 26 A0 11 40 CB 5F 80 90 C0 40 00 00")) == 0x218A) // Charge Essential 3 SE
+    #expect(JBL.productID(fromServiceData: bytes("85 21 C0 D7 26 66 E3 42 29 B7 80 90 C0 40 00 00")) == 0x2185) // Flip Essential 3 SE
+    #expect(Catalog.model(0x2168)?.name == "JBL Go 5")
+    #expect(Catalog.model(0x214E)?.name == "JBL Boombox 4")
+    // Unknown IDs (PartyBox Club 120, issue 26), short and empty data are ignored.
+    #expect(JBL.productID(fromServiceData: bytes("E2 20 01 D0 34 8F 22 18")) == nil)
+    #expect(JBL.productID(fromServiceData: bytes("68")) == nil)
+    #expect(JBL.productID(fromServiceData: Data()) == nil)
+}
+
 @Test func responseOfFlatCurveIsZeroAndBoostShows() throws {
     #expect(abs(EQResponse.gain(at: 1000, bands: EQLayouts.parametricShape)) < 0.001)
     let energetic = try #require(flip7.presets.first { $0.category == 0x08 })

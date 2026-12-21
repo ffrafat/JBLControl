@@ -80,6 +80,9 @@ final class SpeakerManager: NSObject {
     @ObservationIgnored private var pruneTask: Task<Void, Never>?
     private static let silenceLimit: TimeInterval = 12
     @ObservationIgnored private(set) var gattSummary: [String] = []
+    /// Connection steps and failures, for the diagnostics report: without them a speaker stuck on
+    /// "connecting" leaves an empty report.
+    @ObservationIgnored private(set) var connectionLog: [(date: Date, event: String)] = []
 
     private struct Outgoing {
         let data: Data
@@ -220,12 +223,14 @@ final class SpeakerManager: NSObject {
             discovered.removeAll { $0.id != p.identifier && $0.isSameSpeaker(as: current) }
         }
         log.info("connecting to \(p.identifier, privacy: .public)")
+        note("connecting")
         central.connect(p)
         connectWatchdog?.cancel()
         connectWatchdog = Task { [weak self] in
             try? await Task.sleep(for: .seconds(10))
             guard !Task.isCancelled, let self, self.status != .connected, self.peripheral?.identifier == p.identifier else { return }
             log.notice("connect to \(p.identifier, privacy: .public) stalled; rescanning")
+            self.note("connect stalled after 10 s; rescanning")
             self.central.cancelPeripheralConnection(p)
             self.peripheral = nil
             self.status = .searching
@@ -393,6 +398,11 @@ final class SpeakerManager: NSObject {
         let data: Data
     }
 
+    private func note(_ event: String) {
+        connectionLog.append((.now, event))
+        if connectionLog.count > 40 { connectionLog.removeFirst(connectionLog.count - 40) }
+    }
+
     private func record(_ direction: TrafficEntry.Direction, _ data: Data) {
         traffic.append(TrafficEntry(date: .now, direction: direction, data: data))
         if traffic.count > 200 { traffic.removeFirst(traffic.count - 200) }
@@ -432,7 +442,9 @@ extension SpeakerManager: @preconcurrency CBCentralManagerDelegate {
         let serviceData = ad[CBAdvertisementDataServiceDataKey] as? [CBUUID: Data] ?? [:]
         let manufacturer = ad[CBAdvertisementDataManufacturerDataKey] as? Data
         let advertisedName = (ad[CBAdvertisementDataLocalNameKey] as? String) ?? p.name ?? ""
-        let pid = manufacturer.flatMap(JBL.productID)
+        // Newer models (Go 5, Boombox 4, Essential 3 SE) carry the product ID in FDDF service data instead.
+        let pid = manufacturer.flatMap(JBL.productID(fromManufacturerData:))
+            ?? serviceData[CBUUID(string: "FDDF")].flatMap(JBL.productID(fromServiceData:))
         let isJBL = serviceData.keys.contains { JBL.advertisedServiceIDs.contains($0.uuidString) }
             || advertisedName.localizedCaseInsensitiveContains("JBL") || pid != nil
         guard isJBL || discovered.contains(where: { $0.id == p.identifier }) else { return }
@@ -495,6 +507,7 @@ extension SpeakerManager: @preconcurrency CBCentralManagerDelegate {
 
     func centralManager(_ central: CBCentralManager, didConnect p: CBPeripheral) {
         log.info("connected to \(p.identifier, privacy: .public)")
+        note("link up; discovering services")
         if !browsing { central.stopScan() }
         connectWatchdog?.cancel()
         let advertised = discovered.first { $0.id == p.identifier }
@@ -505,12 +518,14 @@ extension SpeakerManager: @preconcurrency CBCentralManagerDelegate {
 
     func centralManager(_ central: CBCentralManager, didFailToConnect p: CBPeripheral, error: Error?) {
         log.error("connect failed: \(error?.localizedDescription ?? "?", privacy: .public)")
+        note("connect failed: \(error?.localizedDescription ?? "no error given")")
         central.connect(p)
     }
 
     func centralManager(_ central: CBCentralManager, didDisconnectPeripheral p: CBPeripheral, error: Error?) {
         guard p.identifier == peripheral?.identifier else { return }
         log.notice("disconnected: \(error?.localizedDescription ?? "no error", privacy: .public)")
+        note("disconnected: \(error?.localizedDescription ?? "no error given")")
         clearDeviceState()
         clearDeviceInfo()
         connect(p)
@@ -522,6 +537,8 @@ extension SpeakerManager: @preconcurrency CBCentralManagerDelegate {
 
 extension SpeakerManager: @preconcurrency CBPeripheralDelegate {
     func peripheral(_ p: CBPeripheral, didDiscoverServices error: Error?) {
+        if let error { note("service discovery failed: \(error.localizedDescription)") }
+        if !(p.services ?? []).contains(where: { $0.uuid == service }) { note("control service not found") }
         for s in p.services ?? [] { p.discoverCharacteristics(nil, for: s) }
     }
 
@@ -531,14 +548,21 @@ extension SpeakerManager: @preconcurrency CBPeripheralDelegate {
             gattSummary.append("  char \(c.uuid.uuidString) props=0x\(String(c.properties.rawValue, radix: 16))")
         }
         guard s.uuid == service else { return }
+        if let error { note("characteristic discovery failed: \(error.localizedDescription)") }
         tx = s.characteristics?.first { $0.uuid == writeUUID }
         if let rx = s.characteristics?.first(where: { $0.uuid == notifyUUID }) {
+            note("turning on notifications")
             p.setNotifyValue(true, for: rx)
+        } else {
+            note("notify characteristic not found")
         }
+        if tx == nil { note("write characteristic not found") }
     }
 
     func peripheral(_ p: CBPeripheral, didUpdateNotificationStateFor c: CBCharacteristic, error: Error?) {
+        if let error { note("couldn't turn on notifications: \(error.localizedDescription)") }
         guard c.isNotifying else { return }
+        note("control channel ready")
         log.info("control channel ready")
         decoder = MessageDecoder()
         status = .connected
@@ -547,7 +571,10 @@ extension SpeakerManager: @preconcurrency CBPeripheralDelegate {
     }
 
     func peripheral(_ p: CBPeripheral, didWriteValueFor c: CBCharacteristic, error: Error?) {
-        if let error { log.error("write failed: \(error.localizedDescription, privacy: .public)") }
+        if let error {
+            log.error("write failed: \(error.localizedDescription, privacy: .public)")
+            note("write failed: \(error.localizedDescription)")
+        }
         let finished = writing
         writing = nil
         if finished?.isEQWrite == true, codec?.writeRepliesWithState == false, writeQueue.allSatisfy({ !$0.isEQWrite }) {
