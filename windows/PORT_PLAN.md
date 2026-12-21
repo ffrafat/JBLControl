@@ -47,7 +47,7 @@ diagnostics, settings) rather than a cut-down first pass.
   portable zips, SHA-256 for both), README, `.github/workflows/windows.yml`
   (build + test on push, installers and zips on `v*` tags).
 - ✅ **Installer** (`windows/Installer/JBLControl.iss`): per-user, no admin;
-  banner art from `make-windows-icons.ps1`; optional sign-in start and desktop
+  banner art from `make-icons.swift`; optional sign-in start and desktop
   shortcut; shortcuts carry the app's AppUserModelID; closes the running app
   before upgrading or uninstalling; the uninstaller also removes what the app
   writes itself (Run value, notification registration, photo cache). Its license
@@ -166,7 +166,7 @@ windows/
     SpeakerManager.cs  KeepAwake.cs  PhotoStore.cs  TrayIcon.cs
     Preferences.cs                  # Preferences, AppInfo, CrashLog, Notifier
     Services.cs                     # LoginItem, UpdateChecker, Diagnostics
-    TrayIcons.Generated.cs  Assets/AppIcon.ico|png   # scripts/make-windows-icons.ps1
+    TrayIcons.Generated.cs  Assets/AppIcon.ico|png   # scripts/make-icons.swift
 ```
 
 `.gitignore` covers `windows/**/bin,obj` and `build/`.

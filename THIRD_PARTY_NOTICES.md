@@ -77,3 +77,20 @@ next to `JBLControl.exe`, and the installer asks users to accept them.
   https://github.com/dotnet/runtime
 - **.NET Community Toolkit** (CommunityToolkit.Mvvm): MIT License, Copyright (c) .NET Foundation and
   Contributors. https://github.com/CommunityToolkit/dotnet
+
+## Linux release components
+
+The Linux downloads (`JBLControl-linux-*.tar.gz`) are self-contained builds, so they also redistribute these
+components, unmodified:
+
+- **Microsoft .NET runtime**: as above. https://github.com/dotnet/runtime
+- **Avalonia** (UI framework, Fluent theme, X11 and freedesktop support): MIT License, Copyright (c) The
+  Avalonia Project. https://github.com/AvaloniaUI/Avalonia
+- **SkiaSharp** and **HarfBuzzSharp** (drawing and text shaping, with their native Skia and HarfBuzz
+  libraries): MIT License, Copyright (c) .NET Foundation and Contributors; Skia: BSD 3-Clause, Copyright
+  (c) Google Inc.; HarfBuzz: Old MIT License. https://github.com/mono/SkiaSharp
+- **Inter** font (via Avalonia.Fonts.Inter, used when no system font is found): SIL Open Font License 1.1,
+  Copyright (c) The Inter Project Authors. https://github.com/rsms/inter
+- **Tmds.DBus.Protocol** (D-Bus, to talk to BlueZ and the desktop): MIT License, Copyright (c) Tom
+  Deseyn. https://github.com/tmds/Tmds.DBus
+- **.NET Community Toolkit**: as above.

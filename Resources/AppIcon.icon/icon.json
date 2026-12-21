@@ -1,8 +1,8 @@
 {
   "fill": {
     "linear-gradient": [
-      "display-p3:1.00000,0.58000,0.16000,1.00000",
-      "display-p3:0.90000,0.18000,0.20000,1.00000"
+      "display-p3:0.94000,0.56000,0.24000,1.00000",
+      "display-p3:0.93000,0.40000,0.17000,1.00000"
     ]
   },
   "groups": [
@@ -15,8 +15,8 @@
         }
       ],
       "shadow": {
-        "kind": "neutral",
-        "opacity": 0.4
+        "kind": "none",
+        "opacity": 0
       },
       "translucency": {
         "enabled": false,
@@ -33,11 +33,11 @@
       ],
       "shadow": {
         "kind": "neutral",
-        "opacity": 0.5
+        "opacity": 0.25
       },
       "translucency": {
-        "enabled": true,
-        "value": 0.15
+        "enabled": false,
+        "value": 0
       }
     }
   ],

@@ -3,14 +3,14 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>JBLControl — JBL speaker control for Mac and Windows</title>
-<meta name="description" content="Free, open-source app for JBL Bluetooth speakers. Battery, EQ presets and a 7-band custom equalizer for Flip, Charge, Xtreme, Go, Clip and more — on Mac and Windows, in an app window or the menu bar and tray. No phone, no account.">
+<title>JBLControl — JBL speaker control for Mac, Windows and Linux</title>
+<meta name="description" content="Free, open-source app for JBL Bluetooth speakers. Battery, EQ presets and a 7-band custom equalizer for Flip, Charge, Xtreme, Go, Clip and more — on Mac, Windows and Linux, in an app window or the menu bar and tray. No phone, no account.">
 <meta name="theme-color" content="#F26A21">
 <link rel="icon" type="image/png" href="images/favicon.png">
 <link rel="apple-touch-icon" href="images/apple-touch-icon.png">
 <meta property="og:type" content="website">
-<meta property="og:title" content="JBLControl — JBL speaker control for Mac and Windows">
-<meta property="og:description" content="Battery, EQ presets and a custom equalizer for JBL speakers on Mac and Windows. Free and open source.">
+<meta property="og:title" content="JBLControl — JBL speaker control for Mac, Windows and Linux">
+<meta property="og:description" content="Battery, EQ presets and a custom equalizer for JBL speakers on Mac, Windows and Linux. Free and open source.">
 <meta property="og:image" content="https://ffrafat.github.io/JBLControl/images/og.png">
 <meta property="og:url" content="https://ffrafat.github.io/JBLControl/">
 <meta name="twitter:card" content="summary_large_image">
@@ -154,7 +154,8 @@
   @media (max-width: 560px) { .features { grid-template-columns: 1fr; } .f-eq, .f-small, .f-wide { grid-column: span 1; } }
 
   /* Platforms */
-  .platforms { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; }
+  .platforms { display: grid; grid-template-columns: repeat(3, 1fr); gap: 18px; }
+  @media (max-width: 1060px) { .platforms { grid-template-columns: 1fr 1fr; } }
   .platform { position: relative; overflow: hidden; }
   .platform header { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
   .platform .os { display: flex; align-items: center; gap: 12px; }
@@ -239,9 +240,9 @@
   <header class="hero">
     <div class="wrap hero-grid">
       <div class="hero-copy">
-        <p class="eyebrow">Free · Open source · Mac &amp; Windows</p>
+        <p class="eyebrow">Free · Open source · Mac, Windows &amp; Linux</p>
         <h1>JBL speaker control, <span class="warm" id="where">right in your menu bar.</span></h1>
-        <p class="lede">Battery, JBL's EQ presets and a 7-band custom equalizer for Flip, Charge, Xtreme, Go, Clip and more — in an app window, or one click away in your Mac's menu bar or the Windows tray. No phone, no JBL app, no account.</p>
+        <p class="lede">Battery, JBL's EQ presets and a 7-band custom equalizer for Flip, Charge, Xtreme, Go, Clip and more — in an app window, or one click away in your Mac's menu bar, the Windows tray or your Linux desktop's tray. No phone, no JBL app, no account.</p>
         <div class="cta-row" id="hero-downloads">
           <a class="btn btn-primary" id="dl-mac" data-asset="mac" href="https://github.com/ffrafat/JBLControl/releases/latest">
             <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M16.4 12.6c0-2.4 2-3.5 2-3.6-1.1-1.6-2.8-1.8-3.4-1.8-1.4-.1-2.8.9-3.5.9s-1.8-.9-3-.8C7 7.3 5.6 8.2 4.8 9.6c-1.6 2.8-.4 7 1.2 9.3.8 1.1 1.7 2.4 2.9 2.3 1.2 0 1.6-.7 3-.7s1.8.7 3 .7c1.3 0 2.1-1.1 2.8-2.3.9-1.3 1.3-2.6 1.3-2.6-.1 0-2.6-1-2.6-3.7ZM14.2 5.6c.6-.8 1-1.8.9-2.9-.9 0-2 .6-2.7 1.4-.6.7-1.1 1.8-1 2.8 1 .1 2.1-.5 2.8-1.3Z"/></svg>
@@ -251,12 +252,16 @@
             <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M3 5.4 10.4 4.4v7.1H3Zm0 13.2 7.4 1v-7H3Zm8.3 1.1L21 21v-8.4h-9.7Zm0-15.4v7.2H21V3Z"/></svg>
             <span id="dl-win-label">Download for Windows</span>
           </a>
+          <a class="btn btn-ghost" id="dl-linux" data-asset="linux-x64" href="https://github.com/ffrafat/JBLControl/releases/latest">
+            <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2c-2.2 0-3.6 1.9-3.6 4.6 0 1.2.2 2-.4 3.1C6.9 11.4 5 13.6 5 16.4c0 .9.2 1.7.5 2.4-.9.3-1.8.7-1.8 1.4 0 1 1.9 1.3 3.6 1.6 1.1.2 2 .2 2.7-.3.6.3 1.3.5 2 .5s1.4-.2 2-.5c.7.5 1.6.5 2.7.3 1.7-.3 3.6-.6 3.6-1.6 0-.7-.9-1.1-1.8-1.4.3-.7.5-1.5.5-2.4 0-2.8-1.9-5-3-6.7-.6-1.1-.4-1.9-.4-3.1C15.6 3.9 14.2 2 12 2Zm-1.6 4.2c.5 0 .8.5.8 1.1s-.3 1.1-.8 1.1-.8-.5-.8-1.1.3-1.1.8-1.1Zm3.2 0c.5 0 .8.5.8 1.1s-.3 1.1-.8 1.1-.8-.5-.8-1.1.3-1.1.8-1.1ZM12 9.2c.9 0 2 .5 2 1s-1.1 1.1-2 1.1-2-.6-2-1.1 1.1-1 2-1Z"/></svg>
+            <span id="dl-linux-label">Download for Linux</span>
+          </a>
         </div>
         <div class="meta-row">
           <span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg><span id="version">Latest release</span></span>
-          <span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>macOS 14+ · Windows 10 &amp; 11</span>
+          <span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>macOS 14+ · Windows 10 &amp; 11 · Linux</span>
           <span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>MIT licensed</span>
-          <a id="all-downloads" href="https://github.com/ffrafat/JBLControl/releases/latest">Arm64, portable zips &amp; checksums →</a>
+          <a id="all-downloads" href="https://github.com/ffrafat/JBLControl/releases/latest">Arm64, portable zips, Linux &amp; checksums →</a>
         </div>
       </div>
 
@@ -290,6 +295,7 @@
               <li><b>7 bands</b><span>125 Hz to 8 kHz on Flip 7 and Charge 6</span></li>
               <li><b>±6 dB</b><span>per band, with the bass going down to −9 dB</span></li>
               <li><b>3 bands</b><span>bass, mid and treble on Charge 5 and similar</span></li>
+              <li><b>Saved curves</b><span>name your custom EQs and switch between them; lock the EQ so nothing changes by accident</span></li>
             </ul>
           </div>
           <div class="bands-wrap" aria-hidden="true">
@@ -303,7 +309,7 @@
         <article class="card f-small">
           <div class="icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="7" width="17" height="10" rx="2.5"/><path d="M22 11v2"/><path d="m11 9-2 3h3l-2 3"/></svg></div>
           <h3>Battery at a glance</h3>
-          <p>Percentage right in the menu bar or tray, green while charging, plus a heads-up when it drops to 20%. Volume and mute sit right below.</p>
+          <p>Percentage right in the menu bar or tray, colored green, yellow, orange or red by level, plus a heads-up when it drops to 20%. Volume and mute sit right below.</p>
         </article>
 
         <article class="card f-small">
@@ -331,9 +337,9 @@
   <section id="platforms">
     <div class="wrap">
       <div class="section-head">
-        <p class="eyebrow">Mac &amp; Windows</p>
-        <h2>Native on both.</h2>
-        <p class="lede">Not a web wrapper: AppKit and SwiftUI on the Mac, WinUI 3 on Windows. Each has a main window plus a compact panel in the menu bar or tray, built on the same protocol research and test cases.</p>
+        <p class="eyebrow">Mac, Windows &amp; Linux</p>
+        <h2>At home on each.</h2>
+        <p class="lede">Not a web wrapper: AppKit and SwiftUI on the Mac, WinUI 3 on Windows, and a GNOME-style Avalonia app on Linux that follows your theme and accent color. Each has a main window plus a tray or menu bar icon, built on the same protocol research and test cases.</p>
       </div>
       <div class="platforms">
         <article class="card platform">
@@ -382,6 +388,30 @@
             <a class="btn btn-ghost" data-asset="win-arm64" href="https://github.com/ffrafat/JBLControl/releases/latest">Windows Arm64</a>
           </div>
         </article>
+
+        <article class="card platform">
+          <div class="shot">
+            <img src="images/linux-app.png" width="1000" height="700" loading="lazy"
+                 alt="JBLControl's window on Ubuntu: the speaker in the sidebar, presets, and the custom equalizer, in GNOME style">
+          </div>
+          <header>
+            <div class="os">
+              <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2c-2.2 0-3.6 1.9-3.6 4.6 0 1.2.2 2-.4 3.1C6.9 11.4 5 13.6 5 16.4c0 .9.2 1.7.5 2.4-.9.3-1.8.7-1.8 1.4 0 1 1.9 1.3 3.6 1.6 1.1.2 2 .2 2.7-.3.6.3 1.3.5 2 .5s1.4-.2 2-.5c.7.5 1.6.5 2.7.3 1.7-.3 3.6-.6 3.6-1.6 0-.7-.9-1.1-1.8-1.4.3-.7.5-1.5.5-2.4 0-2.8-1.9-5-3-6.7-.6-1.1-.4-1.9-.4-3.1C15.6 3.9 14.2 2 12 2Zm-1.6 4.2c.5 0 .8.5.8 1.1s-.3 1.1-.8 1.1-.8-.5-.8-1.1.3-1.1.8-1.1Zm3.2 0c.5 0 .8.5.8 1.1s-.3 1.1-.8 1.1-.8-.5-.8-1.1.3-1.1.8-1.1ZM12 9.2c.9 0 2 .5 2 1s-1.1 1.1-2 1.1-2-.6-2-1.1 1.1-1 2-1Z"/></svg>
+              <h3>Linux</h3>
+            </div>
+            <span class="pill preview">new · preview</span>
+          </header>
+          <dl>
+            <dt>Requires</dt><dd>BlueZ (Ubuntu 22.04+, Fedora, Debian, Arch…)</dd>
+            <dt>Runs on</dt><dd>x64 and Arm64</dd>
+            <dt>Looks</dt><dd>GNOME style, follows your light/dark theme and accent; tray icon where the desktop has one</dd>
+            <dt>Install</dt><dd>Tarball with <code>install.sh</code> (no sudo)</dd>
+          </dl>
+          <div class="actions">
+            <a class="btn btn-ghost" data-asset="linux-x64" href="https://github.com/ffrafat/JBLControl/releases/latest">Linux x64</a>
+            <a class="btn btn-ghost" data-asset="linux-arm64" href="https://github.com/ffrafat/JBLControl/releases/latest">Linux Arm64</a>
+          </div>
+        </article>
       </div>
     </div>
   </section>
@@ -409,7 +439,7 @@
         </article>
       </div>
       <div class="callout">
-        <p><b>Own one that isn't verified yet?</b> In JBLControl, choose Copy Diagnostics (on a Mac in the ••• menu, on Windows by right-clicking the tray icon) and paste it into a device report. That's usually all it takes.</p>
+        <p><b>Own one that isn't verified yet?</b> In JBLControl, choose Copy Diagnostics (on a Mac in the ••• menu, on Windows by right-clicking the tray icon, on Linux in the tray menu or under the speaker) and paste it into a device report. That's usually all it takes.</p>
         <a class="btn btn-ghost" href="https://github.com/ffrafat/JBLControl/issues/new?template=device-report.yml">Send a device report</a>
       </div>
     </div>
@@ -424,9 +454,9 @@
           <h2>Up and running in a minute.</h2>
         </div>
         <ol class="steps">
-          <li><div><b>Download</b><p>The DMG for Mac, or the installer for Windows (x64, or Arm64 for Snapdragon PCs).</p></div></li>
-          <li><div><b>Install</b><p>Mac: drag JBLControl onto Applications. Windows: run the installer; it doesn't need administrator rights.</p></div></li>
-          <li><div><b>Allow it the first time</b><p>JBLControl is free and not yet notarized by Apple or signed for Microsoft, so your system warns once. On Mac: <b>System Settings → Privacy &amp; Security → Open Anyway</b>. On Windows: <b>More info → Run anyway</b>. Why this happens and why it's safe: <a href="https://github.com/ffrafat/JBLControl#if-macos-blocks-jblcontrol">on Mac</a>, <a href="https://github.com/ffrafat/JBLControl#if-windows-blocks-jblcontrol">on Windows</a>.</p></div></li>
+          <li><div><b>Download</b><p>The DMG for Mac, the installer for Windows (x64, or Arm64 for Snapdragon PCs), or the tarball for Linux.</p></div></li>
+          <li><div><b>Install</b><p>Mac: drag JBLControl onto Applications. Windows: run the installer; it doesn't need administrator rights. Linux: extract it and run <code>./install.sh</code>; no sudo needed.</p></div></li>
+          <li><div><b>Allow it the first time</b><p>JBLControl is free and not yet notarized by Apple or signed for Microsoft, so Mac and Windows warn once. On Mac: <b>System Settings → Privacy &amp; Security → Open Anyway</b>. On Windows: <b>More info → Run anyway</b>. Why this happens and why it's safe: <a href="https://github.com/ffrafat/JBLControl#if-macos-blocks-jblcontrol">on Mac</a>, <a href="https://github.com/ffrafat/JBLControl#if-windows-blocks-jblcontrol">on Windows</a>.</p></div></li>
           <li><div><b>Turn your speaker on</b><p>JBLControl finds it by itself. If JBL Portable is open on your phone, close it; the speaker takes one control connection at a time.</p></div></li>
         </ol>
       </div>
@@ -486,7 +516,8 @@
   // visitor's platform. Without JavaScript (or if GitHub's API is unreachable) they link to the release page.
   (async () => {
     const ua = navigator.userAgent;
-    let platform = /Windows/i.test(ua) ? "win-x64" : /Mac/i.test(ua) ? "mac" : null;
+    let platform = /Windows/i.test(ua) ? "win-x64" : /Mac/i.test(ua) ? "mac"
+      : /Linux|X11|CrOS/i.test(ua) && !/Android/i.test(ua) ? "linux-x64" : null;
 
     // Windows visitors get their button first and highlighted, a headline about the tray, and the Windows
     // app and installer in place of the Mac ones. Done before the first await, so the Mac shots don't flash.
@@ -502,6 +533,17 @@
         "JBLControl's tray panel on Windows: a JBL Flip 7, connected, with its presets and the custom 7-band equalizer");
       show("install-shot", "images/windows-install.png", 1074, 845, "The JBLControl installer's welcome page on Windows");
       document.getElementById("install-caption").textContent = "The Windows installer needs no administrator rights.";
+    }
+    // Linux visitors get their button first, and the Linux window in the hero.
+    const linux = document.getElementById("dl-linux");
+    if (platform === "linux-x64") {
+      document.getElementById("dl-mac").classList.replace("btn-primary", "btn-ghost");
+      linux.classList.replace("btn-ghost", "btn-primary");
+      document.getElementById("hero-downloads").prepend(linux);
+      document.getElementById("where").textContent = "right on your Linux desktop.";
+      Object.assign(document.getElementById("hero-shot"), { src: "images/linux-app.png", width: 1000, height: 700,
+        alt: "JBLControl's window on Ubuntu: a JBL Flip 7, connected, with its presets and the custom equalizer" });
+      if (/aarch64|arm64/i.test(ua)) { platform = "linux-arm64"; linux.dataset.asset = "linux-arm64"; }
     }
 
     try {
@@ -525,6 +567,8 @@
       "mac": find((n) => n.endsWith(".dmg")),
       "win-x64": find((n) => /win-x64-.*-setup\.exe$/.test(n)),
       "win-arm64": find((n) => /win-arm64-.*-setup\.exe$/.test(n)),
+      "linux-x64": find((n) => /linux-x64-.*\.tar\.gz$/.test(n)),
+      "linux-arm64": find((n) => /linux-arm64-.*\.tar\.gz$/.test(n)),
     };
     document.querySelectorAll("[data-asset]").forEach((a) => {
       const key = a.dataset.asset === "auto" ? platform : a.dataset.asset;

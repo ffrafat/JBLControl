@@ -24,6 +24,7 @@ on:
 env:
   DOTNET_CLI_TELEMETRY_OPTOUT: '1'
   DOTNET_NOLOGO: '1'
+  AVALONIA_TELEMETRY_OPTOUT: '1' # Avalonia's build tooling otherwise reports anonymous build stats
 
 jobs:
   test:

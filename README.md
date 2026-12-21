@@ -23,15 +23,16 @@
 </p>
 
 Battery level, EQ presets and a custom equalizer for JBL Flip, Charge, Xtreme, Go, Clip, Pulse, Boombox and
-more. On both platforms it's an app window plus a compact panel from the menu bar (Mac, Liquid Glass on Tahoe)
-or system tray (Windows). No phone, no JBL Portable app.
+more. It's an app window plus a menu bar panel on the Mac (Liquid Glass on Tahoe), a tray panel on Windows,
+and a GNOME-style window with a tray icon on Linux. No phone, no JBL Portable app.
 
 > Unofficial. Not affiliated with or endorsed by JBL or Harman International.
 
 ## Features
 
-- 🔋 Battery, model, color and firmware at a glance
+- 🔋 Battery, model, color and firmware at a glance; the battery turns yellow, orange and red as it runs low
 - 🎚️ JBL's EQ presets (Signature, Chill, Energetic, Vocal…) and a custom equalizer with a live response curve
+- 💾 Save your custom EQ curves by name and switch between them; lock the equalizer against accidental changes
 - 🔄 Auto-reconnects, even though JBL speakers rotate their Bluetooth address
 - 🖼️ The speaker's photo in its actual color, built in for 17 models
 - 🔀 One-click switching when several JBL speakers are nearby
@@ -47,6 +48,8 @@ or system tray (Windows). No phone, no JBL Portable app.
 | Download | `JBLControl-<version>.dmg` | `JBLControl-win-x64-<version>-setup.exe` (or `win-arm64`) | `JBLControl-linux-x64-<version>.tar.gz` (or `linux-arm64`) |
 | Status | Stable | **Preview**: verified with a Flip 7 on Windows 11 | **Preview**: new, not yet tried with a speaker |
 
+What's new in each version: [CHANGELOG.md](CHANGELOG.md).
+
 ## Supported speakers
 
 | Status | Models |
@@ -56,14 +59,15 @@ or system tray (Windows). No phone, no JBL Portable app.
 | 🟣 Experimental | Go 5, Grip, Xtreme 5, Boombox 2/3/4, Flip 6, Pulse 5, Flip/Charge Essential 3 SE, older models |
 
 Full list with product IDs: [docs/SUPPORTED_MODELS.md](docs/SUPPORTED_MODELS.md). Both apps share the same
-protocol code and model list. Verification so far was done on a Mac, except the Flip 7, which is also verified
-on Windows.
+protocol code and model list (Linux uses the Windows port's). Verification so far was done on a Mac, except the
+Flip 7, which is also verified on Windows. The Charge 4 and the Go 5, Boombox 4 and Essential 3 SE models
+are now recognized, with help from the people who sent reports.
 
 Beta and experimental models read battery and EQ safely. Changing their EQ needs **Allow experimental EQ**
-(Settings, on both) until someone with that speaker confirms it works.
+(Settings) until someone with that speaker confirms it works.
 
 **Have a beta or experimental model?** Choose **Copy Diagnostics** (Mac: the ••• menu; Windows: right-click
-the tray icon) and paste it into a [device report](../../issues/new?template=device-report.yml). It only sends
+the tray icon; Linux: the tray menu, or the button under the speaker) and paste it into a [device report](../../issues/new?template=device-report.yml). It only sends
 read-only requests, and it hides your speaker's MAC address and serial number.
 
 ## Install on Mac
@@ -90,7 +94,9 @@ finds it by itself.
 
 - The **window** lists each nearby speaker in the sidebar; click one to switch to it. The connected speaker is
   shown in full: presets, the custom equalizer, battery, firmware and Keep Awake. **Settings** and **About**
-  are at the bottom of the sidebar.
+  are at the bottom of the sidebar. **Details** folds away; click its heading.
+- **Saved** (in the equalizer) saves the current custom curve under a name, and switches back to it later.
+  **Lock Equalizer** (••• menu or Settings) keeps presets and the curve from being changed by accident.
 - **Volume and mute** appear under the speaker while it's your Mac's sound output (choose it in
   Control Center → Sound). They set the same volume as your keyboard's volume keys.
 - **Closing the window keeps JBLControl running in the menu bar.** It then has no Dock icon until you open
@@ -318,7 +324,7 @@ JBLControl speaks the same protocol as JBL's own app. There are two generations,
 | `windows/Installer` | The Windows installer (Inno Setup) and its artwork |
 | `scripts/generate-catalog.py` | Regenerates the model catalog (Swift and C#) from the JBL app's model data |
 | `scripts/make-icon.py` | Regenerates the Liquid Glass app icon (`Resources/AppIcon.icon`, opens in Icon Composer) |
-| `scripts/make-windows-icons.ps1` | Renders the Windows app icon, tray icon and installer artwork from the Mac icon |
+| `scripts/make-icons.swift` | Renders the Windows, Linux and website icons, tray icons and installer art from the Mac icon (run on a Mac) |
 | `Tools/Probe` | Standalone read-only BLE probe for reverse-engineering new models |
 
 ## Contributing
@@ -334,7 +340,7 @@ Contributions of every size help:
 
 ## Support the project
 
-JBLControl is free and open source. Right now every download triggers a warning on both platforms: shipping
+JBLControl is free and open source. Right now every download triggers a warning on Mac and Windows: shipping
 a properly signed and **notarized** Mac app needs an Apple Developer Program membership (**US$99 a year**),
 and a Windows code-signing certificate costs about as much again. Donations go first to those fees, then to
 buying the speakers people are waiting on so they can be tested on real hardware.
@@ -353,6 +359,10 @@ JBLControl stands on the shoulders of people who reverse-engineered JBL's protoc
   hardware-verified Charge 6 profile.
 - **[jbl-charge5](https://github.com/hudsonbrendon/jbl-charge5)** by Hudson Brendon (MIT). Documented the
   BLE control service and the speaker-info tokens (name, battery, color, model) that JBLControl reads.
+- **Everyone who sent a pull request, a device report or a diagnostics paste**, and the Reddit users
+  whose requests became saved EQ curves, the EQ lock and the battery colors. Code contributions:
+  [@silex27](https://github.com/silex27) (Charge 4 info parsing) and [@hribcek](https://github.com/hribcek)
+  (Go 4 preset selection). See each [release](../../releases) for who helped with what.
 - **[connect-plus](https://github.com/pembem22/connect-plus)** and
   **[jbl-firmware](https://github.com/pembem22/jbl-firmware)** by pembem22. Earlier open work on configuring
   JBL speakers, used as a reference only (no code from them is included).

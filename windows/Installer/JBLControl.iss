@@ -2,7 +2,7 @@
 ;   powershell -ExecutionPolicy Bypass -File scripts/build-windows.ps1 -Installer
 ; which passes AppVersion/BuildNumber (from Resources/Info.plist), Arch, SourceDir (the self-contained
 ; publish folder) and OutputDir. Installs per user, without an admin prompt, like the app's own settings
-; (HKCU, %LOCALAPPDATA%). The wizard images come from scripts/make-windows-icons.ps1.
+; (HKCU, %LOCALAPPDATA%). The wizard images come from scripts/make-icons.swift.
 
 #ifndef AppVersion
   #define AppVersion "0.0.0"

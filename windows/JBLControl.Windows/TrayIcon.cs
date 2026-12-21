@@ -214,7 +214,7 @@ internal static class TrayIconRenderer
         int s = Math.Max(16, Native.GetSystemMetrics(Native.SM_CXSMICON));
         var px = new float[s * s * 4]; // straight-alpha RGBA
 
-        // The app icon, pre-rendered per size by scripts/make-windows-icons.ps1.
+        // The app icon, pre-rendered per size by scripts/make-icons.swift.
         int size = TrayIcons.Rgba.Keys.OrderBy(k => Math.Abs(k - s)).First();
         byte[] icon = Convert.FromBase64String(TrayIcons.Rgba[size]);
         // Not connected: faded, where the Mac menu bar swaps the filled symbol for an outline.

@@ -3,6 +3,7 @@
 #   build/JBLControl-linux-<arch>-<version>.tar.gz and build/JBLControl-linux-<version>.sha256
 # Each unpacks to a folder with install.sh, which installs for the current user.
 set -eu
+export AVALONIA_TELEMETRY_OPTOUT=1 # Avalonia's build tooling otherwise reports anonymous build stats
 root=$(cd "$(dirname "$0")/.." && pwd)
 cd "$root"
 version=$(sed -n '/CFBundleShortVersionString/{n;s/.*<string>\(.*\)<\/string>.*/\1/p;}' Resources/Info.plist)

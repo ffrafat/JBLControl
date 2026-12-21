@@ -9,8 +9,8 @@
     screenshots: Partner Center recommends several per device family, and plain window captures alone
     read as thin next to competitors' marketing shots.
 
-    Rasterizes with headless Microsoft Edge, so it needs nothing beyond Windows itself (same approach as
-    scripts/make-windows-icons.ps1, which this duplicates a small render helper from).
+    Rasterizes with headless Microsoft Edge, so it needs nothing beyond Windows itself (the same approach
+    the earlier icon script used).
     Re-run after changing site/images/windows-*.png:  powershell -File scripts/make-store-screenshots.ps1
 #>
 $ErrorActionPreference = 'Stop'
