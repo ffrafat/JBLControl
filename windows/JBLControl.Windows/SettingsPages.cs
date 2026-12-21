@@ -71,6 +71,8 @@ public sealed class SettingsPages
             + "The speaker stays on and keeps using battery until you turn this off."));
 
         page.Children.Add(Header("Equalizer"));
+        page.Children.Add(Card(Toggle("Lock equalizer", "Stops presets and the custom EQ from being changed by accident.",
+            speaker.EqLocked, on => speaker.EqLocked = on)));
         page.Children.Add(Card(Toggle("Allow experimental EQ", "Lets EQ changes through on models not yet confirmed on real hardware.",
             speaker.AllowExperimentalWrites, on => speaker.AllowExperimentalWrites = on)));
         if (speaker.Model is { Support: not SupportLevel.Verified } model)

@@ -83,6 +83,7 @@ public partial class App : Application
         {
             case TrayIcon.MenuCommand.Open: main.Show(MainWindow.Page.Speakers); break;
             case TrayIcon.MenuCommand.KeepAwake: keepAwake.IsEnabled = !keepAwake.IsEnabled; break;
+            case TrayIcon.MenuCommand.LockEq: speaker.EqLocked = !speaker.EqLocked; break;
             case TrayIcon.MenuCommand.Settings: main.Show(MainWindow.Page.Settings); break;
             case TrayIcon.MenuCommand.CopyDiagnostics:
                 await Diagnostics.CopyReportAsync(speaker);
@@ -104,6 +105,7 @@ public partial class App : Application
         string tip = keepingAwake ? $"{name}: keeping awake" : name;
         if (connected && speaker.Battery is { } level) tip += $" · {level}%{(speaker.Charging ? ", charging" : "")}";
         tray.KeepAwakeChecked = keepAwake.IsEnabled;
+        tray.EqLockChecked = speaker.Model?.HasEq == true ? speaker.EqLocked : null;
         tray.Update(connected, keepingAwake, tip);
     }
 

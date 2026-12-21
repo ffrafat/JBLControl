@@ -109,7 +109,8 @@ public sealed partial class SpeakerPanel : UserControl
         bool hasEq = model?.HasEq ?? false;
         var presets = model?.PickerPresets ?? new List<EQPreset>();
         PresetGrid.Visibility = Vis(connected && hasEq && presets.Count > 1);
-        if (connected && hasEq) RenderPresets(model!, presets, enabled: ready && speaker.CanWrite);
+        if (connected && hasEq) RenderPresets(model!, presets, enabled: ready && speaker.CanEditEq);
+        LockedNotice.Visibility = Vis(connected && hasEq && speaker.CanWrite && speaker.EqLocked);
 
         // Presets are fixed tunings; the equalizer only appears for Custom (or models without presets).
         bool showEq = connected && hasEq && (speaker.IsCustomActive || presets.Count <= 1);
@@ -120,9 +121,13 @@ public sealed partial class SpeakerPanel : UserControl
                 or ProtocolFamily.Protocol4Quantized
                 ? EQLayouts.ParametricShape.Zip(speaker.CustomGains, (b, g) => new EQBand(b.Type, b.Frequency, g, b.Q)).ToArray()
                 : null;
-            Equalizer.Update(model.CustomBands, speaker.CustomGains, curve, speaker.CanWrite, ready);
-            ResetButton.Visibility = Vis(speaker.CanWrite);
+            Equalizer.Update(model.CustomBands, speaker.CustomGains, curve, speaker.CanEditEq, ready);
+            ResetButton.Visibility = Vis(speaker.CanEditEq);
             ResetButton.IsEnabled = ready;
+            SavedButton.Visibility = Vis(speaker.CanEditEq);
+            SavedButton.IsEnabled = ready;
+            LockedLabel.Visibility = Vis(speaker.CanWrite && speaker.EqLocked);
+            SavedNameText.Text = speaker.ActiveSavedCurve?.Name ?? "";
             // Models not yet confirmed on hardware need an explicit opt-in before EQ writes.
             ExperimentalButton.Visibility = Vis(speaker.Eq is not null && !speaker.CanWrite);
             ExperimentalButton.Content = $"Enable experimental EQ for {model.ShortName}";
@@ -253,11 +258,16 @@ public sealed partial class SpeakerPanel : UserControl
         BatteryGlyph.Visibility = Vis(level is not null);
         if (level is { } l)
         {
-            bool low = l <= Notifier.LowBatteryThreshold && !speaker.Charging;
             BatteryFill.Width = Math.Max(2, (40 - 3) * Math.Clamp(l, 0, 100) / 100.0);
-            BatteryFill.Background = speaker.Charging ? new SolidColorBrush(Color.FromArgb(0xFF, 0x34, 0xC7, 0x59))
-                : low ? new SolidColorBrush(Color.FromArgb(0xFF, 0xFF, 0x3B, 0x30))
-                : new SolidColorBrush(Color.FromArgb(0x38, 0x80, 0x80, 0x80));
+            // Green from 50%, yellow from 30%, orange, then red at the low-battery threshold; green while charging.
+            // Softened so the digits, which sit over the filled and the empty part alike, stay readable.
+            BatteryFill.Background = new SolidColorBrush((speaker.Charging ? BatteryTier.High : BatteryTiers.For(l)) switch
+            {
+                BatteryTier.High => Color.FromArgb(0x99, 0x34, 0xC7, 0x59),
+                BatteryTier.Medium => Color.FromArgb(0xA6, 0xFF, 0xCC, 0x00),
+                BatteryTier.Low => Color.FromArgb(0xA6, 0xFF, 0x95, 0x00),
+                _ => Color.FromArgb(0xBF, 0xFF, 0x3B, 0x30),
+            });
             BatteryBolt.Visibility = Vis(speaker.Charging);
             BatteryText.Text = l.ToString();
             BatteryText.FontSize = l >= 100 ? 11 : 12.5;
@@ -328,6 +338,65 @@ public sealed partial class SpeakerPanel : UserControl
     }
 
     private void Reset_Click(object sender, RoutedEventArgs e) => speaker.ResetCustom();
+
+    private void Unlock_Click(object sender, RoutedEventArgs e) => speaker.EqLocked = false;
+
+    /// <summary>The Saved menu, rebuilt each time it opens: saved curves, Save Current Curve…, Delete.</summary>
+    private void SavedMenu_Opening(object? sender, object e)
+    {
+        SavedMenu.Items.Clear();
+        var saved = speaker.SavedCurves.ToList();
+        var active = speaker.ActiveSavedCurve;
+        foreach (var curve in saved)
+        {
+            var item = new ToggleMenuFlyoutItem { Text = curve.Name, IsChecked = curve.Id == active?.Id };
+            item.Click += (_, _) => speaker.Apply(curve);
+            SavedMenu.Items.Add(item);
+        }
+        if (saved.Count > 0) SavedMenu.Items.Add(new MenuFlyoutSeparator());
+        var save = new MenuFlyoutItem { Text = "Save Current Curve…", Icon = new FontIcon { Glyph = "\uE74E" } };
+        save.Click += async (_, _) =>
+        {
+            if (await AskNameAsync(active?.Name ?? $"My EQ {saved.Count + 1}") is { } name) speaker.SaveCurrentCurve(name);
+        };
+        SavedMenu.Items.Add(save);
+        if (saved.Count > 0)
+        {
+            var delete = new MenuFlyoutSubItem { Text = "Delete", Icon = new FontIcon { Glyph = "\uE74D" } };
+            foreach (var curve in saved)
+            {
+                var item = new MenuFlyoutItem { Text = curve.Name };
+                item.Click += (_, _) => speaker.DeleteSaved(curve);
+                delete.Items.Add(item);
+            }
+            SavedMenu.Items.Add(delete);
+        }
+    }
+
+    /// <summary>Asks for a name; saving under an existing name replaces that curve.</summary>
+    private async Task<string?> AskNameAsync(string suggested)
+    {
+        var box = new TextBox { Text = suggested, PlaceholderText = "Name", MaxLength = SavedEqs.MaxNameLength };
+        box.SelectAll();
+        var dialog = new ContentDialog
+        {
+            XamlRoot = XamlRoot,
+            Title = "Save curve",
+            Content = new StackPanel
+            {
+                Spacing = 8,
+                Children =
+                {
+                    box,
+                    new TextBlock { Text = "Saving under a name you already use replaces that curve.", FontSize = 12, TextWrapping = TextWrapping.Wrap },
+                },
+            },
+            PrimaryButtonText = "Save",
+            CloseButtonText = "Cancel",
+            DefaultButton = ContentDialogButton.Primary,
+        };
+        return await dialog.ShowAsync() == ContentDialogResult.Primary ? SavedEqs.CleanName(box.Text) : null;
+    }
 
     private void Experimental_Click(object sender, RoutedEventArgs e) => speaker.AllowExperimentalWrites = true;
 

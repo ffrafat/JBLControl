@@ -80,6 +80,10 @@ struct SpeakerSettings: View {
             }
             KeepAwakeSection()
             Section {
+                Toggle(isOn: $speaker.eqLocked) {
+                    Text("Lock equalizer")
+                    Text("Stops presets and the custom EQ from being changed by accident.")
+                }
                 Toggle(isOn: $speaker.allowExperimentalWrites) {
                     Text("Allow experimental EQ")
                     Text("Lets EQ changes through on models not yet confirmed on real hardware.")

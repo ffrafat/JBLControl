@@ -115,6 +115,21 @@
             </Grid>
         </Border>
 
+        <!-- EQLockedNotice: shown while the equalizer is locked, so disabled presets don't look broken. -->
+        <Border x:Name="LockedNotice" Style="{StaticResource PillStyle}" CornerRadius="16" Padding="12,4,6,4" Visibility="Collapsed">
+            <Grid ColumnSpacing="8">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+                <FontIcon Glyph="&#xE72E;" FontSize="12" VerticalAlignment="Center" />
+                <TextBlock Grid.Column="1" Text="Equalizer locked" FontSize="12" VerticalAlignment="Center"
+                           Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                <Button Grid.Column="2" Content="Unlock" FontSize="12" Padding="10,2" Click="Unlock_Click" />
+            </Grid>
+        </Border>
+
         <!-- PresetPicker.swift: one toggle per preset, then Custom. Filled in from code. -->
         <Grid x:Name="PresetGrid" ColumnSpacing="6" Visibility="Collapsed" />
 
@@ -125,13 +140,31 @@
                     <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
                         <FontIcon Glyph="&#xE9E9;" FontSize="15" />
                         <TextBlock Text="Equalizer" Style="{StaticResource BodyStrongTextBlockStyle}" />
+                        <TextBlock x:Name="SavedNameText" FontSize="12" VerticalAlignment="Center" MaxWidth="110"
+                                   TextTrimming="CharacterEllipsis" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
                     </StackPanel>
-                    <Button x:Name="ResetButton" HorizontalAlignment="Right" Padding="8,3" Click="Reset_Click">
-                        <StackPanel Orientation="Horizontal" Spacing="6">
-                            <FontIcon Glyph="&#xE7A7;" FontSize="12" />
-                            <TextBlock Text="Reset" FontSize="12" />
+                    <StackPanel Orientation="Horizontal" Spacing="6" HorizontalAlignment="Right">
+                        <StackPanel x:Name="LockedLabel" Orientation="Horizontal" Spacing="4" VerticalAlignment="Center"
+                                    Visibility="Collapsed" ToolTipService.ToolTip="The equalizer is locked. Unlock it in Settings or the tray menu.">
+                            <FontIcon Glyph="&#xE72E;" FontSize="11" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                            <TextBlock Text="Locked" FontSize="12" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
                         </StackPanel>
-                    </Button>
+                        <DropDownButton x:Name="SavedButton" Padding="8,3" ToolTipService.ToolTip="Save this curve, or switch to one you saved">
+                            <StackPanel Orientation="Horizontal" Spacing="6">
+                                <FontIcon Glyph="&#xE8A4;" FontSize="12" />
+                                <TextBlock Text="Saved" FontSize="12" />
+                            </StackPanel>
+                            <DropDownButton.Flyout>
+                                <MenuFlyout x:Name="SavedMenu" Placement="BottomEdgeAlignedRight" Opening="SavedMenu_Opening" />
+                            </DropDownButton.Flyout>
+                        </DropDownButton>
+                        <Button x:Name="ResetButton" Padding="8,3" Click="Reset_Click">
+                            <StackPanel Orientation="Horizontal" Spacing="6">
+                                <FontIcon Glyph="&#xE7A7;" FontSize="12" />
+                                <TextBlock Text="Reset" FontSize="12" />
+                            </StackPanel>
+                        </Button>
+                    </StackPanel>
                 </Grid>
                 <local:EqualizerControl x:Name="Equalizer" />
                 <Button x:Name="ExperimentalButton" HorizontalAlignment="Center" FontSize="12"

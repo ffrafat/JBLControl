@@ -1,3 +1,4 @@
+import AppKit
 import JBLControlKit
 import SwiftUI
 
@@ -36,8 +37,29 @@ struct EqualizerView: View {
             HStack {
                 Label("Equalizer", systemImage: "slider.vertical.3")
                     .font(.headline)
+                if let saved = speaker.activeSavedEQ {
+                    Text(saved.name)
+                        .font(.caption.weight(.medium))
+                        .foregroundStyle(.secondary)
+                        .lineLimit(1)
+                }
                 Spacer()
-                if speaker.canWrite {
+                if speaker.canWrite, speaker.eqLocked {
+                    Label("Locked", systemImage: "lock.fill")
+                        .font(.caption.weight(.medium))
+                        .foregroundStyle(.secondary)
+                        .help("The equalizer is locked. Unlock it in Settings or the ••• menu.")
+                }
+                if speaker.canEditEQ {
+                    // A SwiftUI Menu doesn't open inside the menu bar panel, so this pops an NSMenu (see MoreMenu).
+                    Button("Saved", systemImage: "bookmark") { SavedEQMenu.show(speaker) }
+                        .labelStyle(.titleAndIcon)
+                        .font(.caption.weight(.medium))
+                        .adaptiveGlassButtonStyle()
+                        .controlSize(.small)
+                        .help("Save this curve, or switch to one you saved")
+                }
+                if speaker.canEditEQ {
                     Button("Reset", systemImage: "arrow.counterclockwise") {
                         withAnimation(.smooth) { speaker.resetCustom() }
                     }
@@ -57,7 +79,7 @@ struct EqualizerView: View {
                 HStack(spacing: 0) {
                     ForEach(specs.indices, id: \.self) { i in
                         BandColumn(index: i, spec: specs[i], value: value(at: i), range: range,
-                                   editable: speaker.canWrite)
+                                   editable: speaker.canEditEQ)
                     }
                 }
             }
@@ -193,5 +215,53 @@ struct BandColumn: View {
             .animation(.smooth(duration: 0.18), value: value)
             .animation(.smooth(duration: 0.15), value: dragging)
         }
+    }
+}
+
+/// The equalizer's Saved menu: switch to a saved curve, save the current one, or delete one.
+@MainActor
+enum SavedEQMenu {
+    static func show(_ speaker: SpeakerManager) {
+        let menu = NSMenu()
+        let active = speaker.activeSavedEQ
+        for saved in speaker.savedEQs {
+            let item = MoreMenu.ActionItem(saved.name, symbol: nil) { speaker.apply(saved) }
+            item.state = saved.id == active?.id ? .on : .off
+            menu.addItem(item)
+        }
+        if !speaker.savedEQs.isEmpty { menu.addItem(.separator()) }
+        menu.addItem(MoreMenu.ActionItem("Save Current Curve…", symbol: "bookmark") {
+            if let name = askName(suggested: active?.name ?? "My EQ \(speaker.savedEQs.count + 1)") {
+                speaker.saveCurrentCurve(as: name)
+            }
+        })
+        if !speaker.savedEQs.isEmpty {
+            let delete = NSMenuItem(title: "Delete", action: nil, keyEquivalent: "")
+            delete.image = NSImage(systemSymbolName: "trash", accessibilityDescription: nil)
+            let submenu = NSMenu()
+            for saved in speaker.savedEQs {
+                submenu.addItem(MoreMenu.ActionItem(saved.name, symbol: nil) { speaker.deleteSaved(saved) })
+            }
+            delete.submenu = submenu
+            menu.addItem(delete)
+        }
+        menu.popUp(positioning: nil, at: NSEvent.mouseLocation, in: nil)
+    }
+
+    /// Asks for a name; saving under an existing name replaces that curve.
+    private static func askName(suggested: String) -> String? {
+        let alert = NSAlert()
+        alert.messageText = "Save Curve"
+        alert.informativeText = "Saving under a name you already use replaces that curve."
+        alert.addButton(withTitle: "Save")
+        alert.addButton(withTitle: "Cancel")
+        let field = NSTextField(string: suggested)
+        field.frame = NSRect(x: 0, y: 0, width: 240, height: 24)
+        field.placeholderString = "Name"
+        alert.accessoryView = field
+        alert.window.initialFirstResponder = field
+        NSApp.activate(ignoringOtherApps: true)
+        guard alert.runModal() == .alertFirstButtonReturn else { return nil }
+        return SavedEQs.cleanName(field.stringValue)
     }
 }

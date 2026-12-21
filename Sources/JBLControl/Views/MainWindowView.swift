@@ -177,13 +177,29 @@ private struct DetailsSection: View {
     @Environment(SpeakerManager.self) private var speaker
     @Environment(KeepAwake.self) private var keepAwake
     @State private var copied = false
+    @AppStorage(Pref.detailsExpanded) private var expanded = true
 
     var body: some View {
         @Bindable var keepAwake = keepAwake
         VStack(alignment: .leading, spacing: 12) {
-            Text("Details")
-                .font(.headline)
+            Button {
+                withAnimation(.smooth(duration: 0.25)) { expanded.toggle() }
+            } label: {
+                HStack(spacing: 6) {
+                    Text("Details")
+                        .font(.headline)
+                    Image(systemName: "chevron.right")
+                        .font(.caption.weight(.semibold))
+                        .foregroundStyle(.secondary)
+                        .rotationEffect(.degrees(expanded ? 90 : 0))
+                }
+                .contentShape(.rect)
+            }
+            .buttonStyle(.plain)
+            .accessibilityValue(expanded ? "Expanded" : "Collapsed")
+            .help(expanded ? "Hide details" : "Show details")
 
+            if expanded {
             Grid(alignment: .leading, horizontalSpacing: 20, verticalSpacing: 8) {
                 ForEach(facts, id: \.label) { fact in
                     GridRow {
@@ -198,6 +214,8 @@ private struct DetailsSection: View {
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(16)
             .adaptiveGlass(.regular, in: .rect(cornerRadius: 18))
+            .transition(.opacity)
+            }
 
             HStack(spacing: 12) {
                 VStack(alignment: .leading, spacing: 2) {

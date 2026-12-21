@@ -4,6 +4,7 @@ using System.Runtime.CompilerServices;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using CommunityToolkit.Mvvm.ComponentModel;
+using JBLControlKit.Windows;
 
 namespace JBLControl.Windows;
 
@@ -35,6 +36,16 @@ public sealed class Preferences : ObservableObject
 
     private bool keepAwake;
     public bool KeepAwake { get => keepAwake; set => Set(ref keepAwake, value); }
+
+    private bool eqLocked;
+    public bool EqLocked { get => eqLocked; set => Set(ref eqLocked, value); }
+
+    private bool detailsExpanded = true;
+    public bool DetailsExpanded { get => detailsExpanded; set => Set(ref detailsExpanded, value); }
+
+    // Saved custom curves by band layout (SavedEqs.LayoutKey). Assign a new dictionary to save.
+    private Dictionary<string, List<SavedEq>> savedEqs = new();
+    public Dictionary<string, List<SavedEq>> SavedEqs { get => savedEqs; set => Set(ref savedEqs, value ?? new()); }
 
     // The remembered speaker. Addresses rotate, so name + model is what identifies it later.
     private string? savedSpeakerName;

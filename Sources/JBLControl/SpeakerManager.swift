@@ -45,10 +45,22 @@ final class SpeakerManager: NSObject {
         didSet { UserDefaults.standard.set(allowExperimentalWrites, forKey: Pref.allowExperimentalWrites) }
     }
 
+    /// Equalizer lock: while on, presets and the custom EQ can't be changed by accident.
+    var eqLocked: Bool = UserDefaults.standard.bool(forKey: Pref.eqLocked) {
+        didSet { UserDefaults.standard.set(eqLocked, forKey: Pref.eqLocked) }
+    }
+
+    /// Custom curves the user saved for this model's band layout.
+    private(set) var savedEQs: [SavedEQ] = []
+
     var model: SpeakerModel? { Catalog.model(productID) }
     var activePreset: EQPreset? { eq.flatMap { e in model?.pickerPresets.first { $0.category == e.activeCategory } } }
     var isCustomActive: Bool { eq != nil && eq?.activeCategory == model?.customCategory }
     var canWrite: Bool { model.map { !$0.writesNeedOptIn || allowExperimentalWrites } ?? false }
+    /// EQ changes are allowed: the model can be written to and the equalizer isn't locked.
+    var canEditEQ: Bool { canWrite && !eqLocked }
+    /// The saved curve the speaker is playing right now, if Custom is active and matches one.
+    var activeSavedEQ: SavedEQ? { isCustomActive ? SavedEQs.matching(customGains, in: savedEQs) : nil }
     var connectedID: UUID? { status == .connected ? peripheral?.identifier : nil }
     /// Advertised name of the speaker currently being connected to.
     var connectingName: String? { discovered.first { $0.id == peripheral?.identifier }?.name }
@@ -138,14 +150,14 @@ final class SpeakerManager: NSObject {
     }
 
     func select(_ preset: EQPreset) {
-        guard canWrite, let codec, var state = eq else { return }
+        guard canEditEQ, let codec, var state = eq else { return }
         state.activeCategory = preset.category
         eq = state
         sendEQ(codec.select(preset, customGains: customGains))
     }
 
     func setCustomGain(_ gain: Float, band: Int) {
-        guard canWrite, let codec, let model, model.customBands.indices.contains(band),
+        guard canEditEQ, let codec, let model, model.customBands.indices.contains(band),
               customGains.indices.contains(band) else { return }
         let snapped = model.customBands[band].snap(gain)
         guard customGains[band] != snapped || !isCustomActive else { return }
@@ -155,10 +167,45 @@ final class SpeakerManager: NSObject {
     }
 
     func resetCustom() {
-        guard canWrite, let codec, let model else { return }
+        guard canEditEQ, let codec, let model else { return }
         customGains = Array(repeating: 0, count: model.customBands.count)
         eq = EQSnapshot(activeCategory: model.customCategory, gains: customGains)
         sendEQ(codec.setCustom(customGains))
+    }
+
+    // MARK: Saved curves
+
+    /// Selects Custom with a saved curve.
+    func apply(_ saved: SavedEQ) {
+        guard canEditEQ, let codec, let model, let gains = SavedEQs.fitted(saved.gains, to: model.customBands) else { return }
+        customGains = gains
+        eq = EQSnapshot(activeCategory: model.customCategory, gains: customGains)
+        sendEQ(codec.setCustom(customGains))
+    }
+
+    /// Saves the current custom curve as `name`, replacing a saved curve of the same name.
+    func saveCurrentCurve(as name: String) {
+        guard model != nil, !customGains.isEmpty else { return }
+        storeSavedEQs(SavedEQs.saving(name, gains: customGains, to: savedEQs))
+    }
+
+    func deleteSaved(_ saved: SavedEQ) {
+        storeSavedEQs(SavedEQs.removing(saved.id, from: savedEQs))
+    }
+
+    private var savedEQsKey: String? {
+        guard let bands = model?.customBands, !bands.isEmpty else { return nil }
+        return Pref.savedEQsPrefix + SavedEQs.layoutKey(bands)
+    }
+
+    private func loadSavedEQs() {
+        savedEQs = savedEQsKey.map { SavedEQs.decode(UserDefaults.standard.data(forKey: $0)) } ?? []
+    }
+
+    private func storeSavedEQs(_ list: [SavedEQ]) {
+        guard let key = savedEQsKey else { return }
+        savedEQs = list
+        UserDefaults.standard.set(SavedEQs.encode(list), forKey: key)
     }
 
     /// Connect to a specific speaker from the list and remember it.
@@ -384,6 +431,7 @@ final class SpeakerManager: NSObject {
     private func setProductID(_ pid: UInt16) {
         guard productID != pid else { return }
         productID = pid
+        loadSavedEQs()
         if let model, customGains.count != model.customBands.count {
             customGains = Array(repeating: 0, count: model.customBands.count)
         }

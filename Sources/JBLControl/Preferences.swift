@@ -9,6 +9,10 @@ enum Pref {
     static let autoCheckUpdates = "autoCheckUpdates"
     static let allowExperimentalWrites = "allowExperimentalWrites"
     static let keepAwake = "keepAwake"
+    static let eqLocked = "eqLocked"
+    static let detailsExpanded = "detailsExpanded"
+    /// Followed by the band layout key, e.g. `savedEQs.125,250,500,1000,2000,4000,8000`.
+    static let savedEQsPrefix = "savedEQs."
 
     static func registerDefaults() {
         UserDefaults.standard.register(defaults: [
@@ -18,6 +22,8 @@ enum Pref {
             autoCheckUpdates: true,
             allowExperimentalWrites: false,
             keepAwake: false,
+            eqLocked: false,
+            detailsExpanded: true,
         ])
     }
 }

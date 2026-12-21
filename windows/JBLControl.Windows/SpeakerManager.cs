@@ -111,6 +111,8 @@ public sealed class SpeakerManager : ObservableObject, IAsyncDisposable
         prefs.PropertyChanged += (_, e) =>
         {
             if (e.PropertyName == nameof(Preferences.AllowExperimentalWrites)) OnPropertyChanged(nameof(CanWrite));
+            if (e.PropertyName == nameof(Preferences.EqLocked)) OnPropertyChanged(nameof(EqLocked));
+            if (e.PropertyName == nameof(Preferences.SavedEqs)) OnPropertyChanged(nameof(SavedCurves));
         };
     }
 
@@ -164,6 +166,52 @@ public sealed class SpeakerManager : ObservableObject, IAsyncDisposable
     public EQPreset? ActivePreset => Eq is { } e ? Model?.PickerPresets.FirstOrDefault(p => p.Category == e.ActiveCategory) : null;
     public bool IsCustomActive => Eq is not null && Eq.ActiveCategory == Model?.CustomCategory;
     public bool CanWrite => Model is { } m && (!m.WritesNeedOptIn || AllowExperimentalWrites);
+
+    /// <summary>Equalizer lock: while on, presets and the custom EQ can't be changed by accident.</summary>
+    public bool EqLocked
+    {
+        get => prefs.EqLocked;
+        set => prefs.EqLocked = value;
+    }
+
+    /// <summary>EQ changes are allowed: the model can be written to and the equalizer isn't locked.</summary>
+    public bool CanEditEq => CanWrite && !EqLocked;
+
+    private string? SavedKey => Model is { CustomBands.Count: > 0 } m ? SavedEqs.LayoutKey(m.CustomBands) : null;
+
+    /// <summary>Custom curves the user saved for this model's band layout.</summary>
+    public IReadOnlyList<SavedEq> SavedCurves =>
+        SavedKey is { } key && prefs.SavedEqs.TryGetValue(key, out var list) ? list : Array.Empty<SavedEq>();
+
+    /// <summary>The saved curve the speaker is playing right now, if Custom is active and matches one.</summary>
+    public SavedEq? ActiveSavedCurve => IsCustomActive ? SavedEqs.Matching(customGains, SavedCurves) : null;
+
+    /// <summary>Selects Custom with a saved curve.</summary>
+    public void Apply(SavedEq saved)
+    {
+        if (!CanEditEq || Codec is not { } codec || Model is not { } model) return;
+        if (SavedEqs.Fitted(saved.Gains, model.CustomBands) is not { } gains) return;
+        customGains = gains;
+        OnPropertyChanged(nameof(CustomGains));
+        Eq = new EQSnapshot(model.CustomCategory, customGains.ToArray());
+        SendEq(codec.SetCustom(customGains));
+    }
+
+    /// <summary>Saves the current custom curve as <paramref name="name"/>, replacing one of the same name.</summary>
+    public void SaveCurrentCurve(string name)
+    {
+        if (customGains.Length == 0) return;
+        StoreSavedCurves(SavedEqs.Saving(name, customGains, SavedCurves));
+    }
+
+    public void DeleteSaved(SavedEq saved) => StoreSavedCurves(SavedEqs.Removing(saved.Id, SavedCurves));
+
+    private void StoreSavedCurves(List<SavedEq> list)
+    {
+        if (SavedKey is not { } key) return;
+        var all = new Dictionary<string, List<SavedEq>>(prefs.SavedEqs) { [key] = list };
+        prefs.SavedEqs = all; // a new dictionary, so it's saved and announced
+    }
     public ulong? ConnectedAddress => Status == SpeakerStatus.Connected ? activeAddress : null;
     public ulong? ActiveAddress => activeAddress;
 
@@ -239,14 +287,14 @@ public sealed class SpeakerManager : ObservableObject, IAsyncDisposable
 
     public void Select(EQPreset preset)
     {
-        if (!CanWrite || Codec is not { } codec || Eq is not { } state) return;
+        if (!CanEditEq || Codec is not { } codec || Eq is not { } state) return;
         Eq = new EQSnapshot(preset.Category, state.Gains);
         SendEq(codec.Select(preset, customGains));
     }
 
     public void SetCustomGain(float gain, int band)
     {
-        if (!CanWrite || Codec is not { } codec || Model is not { } model) return;
+        if (!CanEditEq || Codec is not { } codec || Model is not { } model) return;
         if (band < 0 || band >= model.CustomBands.Count || band >= customGains.Length) return;
         float snapped = model.CustomBands[band].Snap(gain);
         if (customGains[band] == snapped && IsCustomActive) return;
@@ -258,7 +306,7 @@ public sealed class SpeakerManager : ObservableObject, IAsyncDisposable
 
     public void ResetCustom()
     {
-        if (!CanWrite || Codec is not { } codec || Model is not { } model) return;
+        if (!CanEditEq || Codec is not { } codec || Model is not { } model) return;
         customGains = new float[model.CustomBands.Count];
         OnPropertyChanged(nameof(CustomGains));
         Eq = new EQSnapshot(model.CustomCategory, customGains.ToArray());

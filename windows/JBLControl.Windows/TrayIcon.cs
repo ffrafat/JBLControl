@@ -19,7 +19,7 @@ public sealed class TrayIcon : IDisposable
     private const uint CallbackMessage = Native.WM_APP + 1;
 
     /// <summary>The right-click menu: the Mac panel's ••• menu, plus a way into the main window.</summary>
-    public enum MenuCommand { Open = 1, KeepAwake, Settings, CopyDiagnostics, ReportIssue, About, Quit }
+    public enum MenuCommand { Open = 1, KeepAwake, Settings, CopyDiagnostics, ReportIssue, About, Quit, LockEq }
 
     /// <summary>Left click: the flyout.</summary>
     public event Action? Clicked;
@@ -29,6 +29,9 @@ public sealed class TrayIcon : IDisposable
 
     /// <summary>Shown as a check mark on "Keep Speaker Awake".</summary>
     public bool KeepAwakeChecked { get; set; }
+
+    /// <summary>Shown as a check mark on "Lock Equalizer"; null hides the item (no EQ on this speaker).</summary>
+    public bool? EqLockChecked { get; set; }
 
     private readonly Native.WndProc wndProc; // held so the delegate isn't collected while Windows calls it
     private readonly IntPtr hwnd;
@@ -169,6 +172,7 @@ public sealed class TrayIcon : IDisposable
         Native.SetMenuDefaultItem(menu, (uint)MenuCommand.Open, 0); // bold, like a double-click target
         Separator();
         Item(MenuCommand.KeepAwake, "Keep Speaker Awake", KeepAwakeChecked ? Native.MF_CHECKED : 0);
+        if (EqLockChecked is { } locked) Item(MenuCommand.LockEq, "Lock Equalizer", locked ? Native.MF_CHECKED : 0);
         Separator();
         Item(MenuCommand.Settings, "Settings…");
         Separator();

@@ -82,7 +82,11 @@ struct SpeakerControls: View {
             }
             if connected, let model = speaker.model, model.hasEQ {
                 if model.pickerPresets.count > 1 {
-                    PresetPicker().disabled(!ready || !speaker.canWrite)
+                    PresetPicker().disabled(!ready || !speaker.canEditEQ)
+                }
+                if speaker.eqLocked, speaker.canWrite {
+                    EQLockedNotice()
+                        .transition(.opacity)
                 }
                 // Presets are fixed tunings; the equalizer only appears for Custom, so the panel
                 // stays compact otherwise. Models without presets always show it.
@@ -98,6 +102,7 @@ struct SpeakerControls: View {
         .animation(.smooth, value: showSwitcher)
         .animation(.smooth(duration: 0.3), value: connected)
         .animation(.smooth(duration: 0.3), value: speaker.isCustomActive)
+        .animation(.smooth, value: speaker.eqLocked)
         .animation(.smooth, value: volume.device != nil)
         // Volume also changes from the keyboard and Control Center, so keep it current while shown.
         .task(id: speaker.name) {
@@ -106,6 +111,29 @@ struct SpeakerControls: View {
                 try? await Task.sleep(for: .seconds(1))
             }
         }
+    }
+}
+
+/// Shown while the equalizer is locked, so disabled presets don't look broken.
+struct EQLockedNotice: View {
+    @Environment(SpeakerManager.self) private var speaker
+
+    var body: some View {
+        HStack(spacing: 8) {
+            Image(systemName: "lock.fill")
+                .font(.caption)
+            Text("Equalizer locked")
+                .font(.caption)
+                .foregroundStyle(.secondary)
+            Spacer(minLength: 8)
+            Button("Unlock") { speaker.eqLocked = false }
+                .font(.caption.weight(.semibold))
+                .adaptiveGlassButtonStyle()
+                .controlSize(.small)
+        }
+        .padding(.horizontal, 12)
+        .padding(.vertical, 6)
+        .adaptiveGlass(.regular, in: .capsule)
     }
 }
 
@@ -193,6 +221,12 @@ enum MoreMenu {
         awake.state = keepAwake.isEnabled ? .on : .off
         awake.toolTip = "Stops the speaker's auto power-off while it's your Mac's sound output."
         menu.addItem(awake)
+        if speaker.model?.hasEQ == true {
+            let lock = ActionItem("Lock Equalizer", symbol: "lock") { speaker.eqLocked.toggle() }
+            lock.state = speaker.eqLocked ? .on : .off
+            lock.toolTip = "Stops presets and the custom EQ from being changed by accident."
+            menu.addItem(lock)
+        }
         menu.addItem(.separator())
         menu.addItem(ActionItem("Settings…", symbol: "gearshape", key: ",") { open(.settings) })
 

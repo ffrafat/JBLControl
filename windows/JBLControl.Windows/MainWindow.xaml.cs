@@ -275,14 +275,41 @@ public sealed partial class MainWindow : Window
         bool connected = speaker.Status == SpeakerStatus.Connected;
         var model = speaker.Model;
         string key = connected
-            ? $"{speaker.Name}|{speaker.ProductId}|{speaker.ColorCode}|{speaker.Battery}|{speaker.Charging}|{speaker.Firmware}|{keepAwake.IsEnabled}|{keepAwake.State}"
+            ? $"{speaker.Name}|{speaker.ProductId}|{speaker.ColorCode}|{speaker.Battery}|{speaker.Charging}|{speaker.Firmware}|{keepAwake.IsEnabled}|{keepAwake.State}|{Preferences.Shared.DetailsExpanded}"
             : "";
         if (key == detailsBuiltFor) return;
         detailsBuiltFor = key;
         DetailsSection.Children.Clear();
         if (!connected) return;
 
-        DetailsSection.Children.Add(SettingsPages.Header("Details"));
+        // The header folds the facts away; the choice is remembered.
+        bool expanded = Preferences.Shared.DetailsExpanded;
+        var header = SettingsPages.Header("Details");
+        var toggle = new Button
+        {
+            Padding = new Thickness(0),
+            Background = new SolidColorBrush(Microsoft.UI.Colors.Transparent),
+            BorderThickness = new Thickness(0),
+            Content = new StackPanel
+            {
+                Orientation = Orientation.Horizontal,
+                Spacing = 8,
+                Children =
+                {
+                    header,
+                    new FontIcon { Glyph = expanded ? "\uE70D" : "\uE76C", FontSize = 11, VerticalAlignment = VerticalAlignment.Bottom,
+                        Margin = new Thickness(0, 0, 0, 6) },
+                },
+            },
+        };
+        ToolTipService.SetToolTip(toggle, expanded ? "Hide details" : "Show details");
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(toggle, expanded ? "Details, expanded" : "Details, collapsed");
+        toggle.Click += (_, _) =>
+        {
+            Preferences.Shared.DetailsExpanded = !Preferences.Shared.DetailsExpanded;
+            RenderDetails();
+        };
+        DetailsSection.Children.Add(toggle);
         var facts = new StackPanel { Spacing = 10 };
         void Fact(string label, string? value)
         {
@@ -310,7 +337,7 @@ public sealed partial class MainWindow : Window
             SupportLevel.Unsupported => "Unsupported over Bluetooth LE",
             _ => null,
         });
-        DetailsSection.Children.Add(SettingsPages.Card(facts));
+        if (expanded) DetailsSection.Children.Add(SettingsPages.Card(facts));
 
         string awakeDetail = keepAwake.State switch
         {

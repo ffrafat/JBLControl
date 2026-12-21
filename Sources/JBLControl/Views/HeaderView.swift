@@ -154,15 +154,22 @@ struct BatteryPill: View {
     }
 }
 
-/// A battery with the percentage printed inside, filled to the level: green with a bolt while
-/// charging, red when low (like the macOS battery icon).
+/// A battery with the percentage printed inside, filled to the level and colored by it: green from 50%,
+/// yellow from 30%, orange, then red at 20% and below; green with a bolt while charging.
 struct BatteryGlyph: View {
     let level: Int
     let charging: Bool
 
+    private var tier: BatteryTier { charging ? .high : BatteryTier(level: level) }
+
+    /// Softened so the digits, which sit over the filled and the empty part alike, stay readable.
     private var fill: Color {
-        if charging { return .green }
-        return level <= Notifier.lowBatteryThreshold ? .red : .primary.opacity(0.22)
+        switch tier {
+        case .high: .green.opacity(0.6)
+        case .medium: .yellow.opacity(0.65)
+        case .low: .orange.opacity(0.65)
+        case .critical: .red.opacity(0.75)
+        }
     }
 
     var body: some View {
