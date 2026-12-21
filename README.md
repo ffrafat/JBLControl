@@ -13,6 +13,7 @@
   <img src="https://img.shields.io/badge/macOS-14%2B-blue" alt="macOS 14+">
   <img src="https://img.shields.io/badge/Windows-10%20%26%2011-0078D4" alt="Windows 10 and 11">
   <img src="https://img.shields.io/badge/Linux-preview-E95420" alt="Linux preview">
+  <a href="../../releases"><img src="https://img.shields.io/github/downloads/ffrafat/JBLControl/total?label=downloads&color=FF6A0E" alt="Total downloads, all releases"></a>
   <a href="LICENSE"><img src="https://img.shields.io/github/license/ffrafat/JBLControl" alt="MIT license"></a>
 </p>
 
@@ -349,6 +350,17 @@ buying the speakers people are waiting on so they can be tested on real hardware
 
 Can't donate? A ⭐ on GitHub or a device report helps just as much.
 
+## Thank you
+
+JBLControl is shaped by the people who use it. Thank you to everyone who sent a pull request, a device report
+or diagnostics, or asked for a feature:
+
+**On GitHub:** [@hribcek](https://github.com/hribcek) · [@silex27](https://github.com/silex27) · [@JblLover](https://github.com/JblLover) · [@xyy2111](https://github.com/xyy2111) · [@jensharvahab](https://github.com/jensharvahab) · [@jakub-antos](https://github.com/jakub-antos) · [@ThekingBossCas](https://github.com/ThekingBossCas) · [@zatokaa](https://github.com/zatokaa) · [@tallybar01](https://github.com/tallybar01) · [@shortrockerz](https://github.com/shortrockerz) · [@reyzent](https://github.com/reyzent) · [@qwertysliderpro1233](https://github.com/qwertysliderpro1233) · [@leonitsarm-cmd](https://github.com/leonitsarm-cmd) · [@john4dev](https://github.com/john4dev) · [@hexenboy](https://github.com/hexenboy) · [@eijimeza1412](https://github.com/eijimeza1412) · [@douglas1](https://github.com/douglas1) · [@chenzikai416](https://github.com/chenzikai416) · [@azanqasim39](https://github.com/azanqasim39) · [@Vtube](https://github.com/Vtube) · [@Vespine01](https://github.com/Vespine01) · [@StrangeSid](https://github.com/StrangeSid) · [@Sekerak1](https://github.com/Sekerak1) · [@Pranjaldakh](https://github.com/Pranjaldakh) · [@KOMAP70](https://github.com/KOMAP70) · [@Jul0s](https://github.com/Jul0s) · [@JamieW105](https://github.com/JamieW105)
+
+**On Reddit:** [u/Character-Special640](https://www.reddit.com/user/Character-Special640) · [u/Sekerak0090](https://www.reddit.com/user/Sekerak0090) · [u/Kitchen_Result_8333](https://www.reddit.com/user/Kitchen_Result_8333) · [u/MalomacY1](https://www.reddit.com/user/MalomacY1) · [u/Chitrr](https://www.reddit.com/user/Chitrr) · [u/Ok_Field8506](https://www.reddit.com/user/Ok_Field8506) · [u/Silly-Pianist-2664](https://www.reddit.com/user/Silly-Pianist-2664) · [u/CompetitiveSignal495](https://www.reddit.com/user/CompetitiveSignal495) · [u/Ok-Equipment1745](https://www.reddit.com/user/Ok-Equipment1745) · [u/NoPreparation856](https://www.reddit.com/user/NoPreparation856) · [u/Wass_uppppp](https://www.reddit.com/user/Wass_uppppp) · [u/lemon3_xav1](https://www.reddit.com/user/lemon3_xav1) · [u/AleksLevet](https://www.reddit.com/user/AleksLevet) · [u/Bill_Dodson](https://www.reddit.com/user/Bill_Dodson) · [u/buckbro112](https://www.reddit.com/user/buckbro112) · [u/XoneSogie720](https://www.reddit.com/user/XoneSogie720)
+
+Did we miss you? Open an issue and we'll add you.
+
 ## Credits
 
 JBLControl stands on the shoulders of people who reverse-engineered JBL's protocol first:
@@ -359,8 +371,7 @@ JBLControl stands on the shoulders of people who reverse-engineered JBL's protoc
   hardware-verified Charge 6 profile.
 - **[jbl-charge5](https://github.com/hudsonbrendon/jbl-charge5)** by Hudson Brendon (MIT). Documented the
   BLE control service and the speaker-info tokens (name, battery, color, model) that JBLControl reads.
-- **Everyone who sent a pull request, a device report or a diagnostics paste**, and the Reddit users
-  whose requests became saved EQ curves, the EQ lock and the battery colors. Code contributions:
+- **Everyone in the [Thank you](#thank-you) list.** Code contributions:
   [@silex27](https://github.com/silex27) (Charge 4 info parsing) and [@hribcek](https://github.com/hribcek)
   (Go 4 preset selection). See each [release](../../releases) for who helped with what.
 - **[connect-plus](https://github.com/pembem22/connect-plus)** and
