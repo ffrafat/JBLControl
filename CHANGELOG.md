@@ -3,6 +3,17 @@
 What changed in each version of JBLControl. Downloads and older notes are on the
 [releases page](https://github.com/ffrafat/JBLControl/releases).
 
+## 0.10.1 (2026-12-21)
+
+### Linux
+
+- Fixed: on some setups the window opened empty and see-through (seen in a UTM virtual machine, and
+  possible with other virtual or unusual graphics drivers). JBLControl now draws with the processor instead
+  of the graphics card, which works everywhere. To try the graphics card instead, start it with
+  `JBLCONTROL_RENDERING=glx`.
+
+Mac and Windows are unchanged apart from the version number.
+
 ## 0.10.0 (2026-12-21)
 
 ### New: JBLControl for Linux (preview)
