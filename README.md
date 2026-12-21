@@ -4,7 +4,7 @@
 
 <h1 align="center">JBLControl</h1>
 
-<p align="center"><b>JBL speaker control on your Mac and Windows PC.</b></p>
+<p align="center"><b>JBL speaker control on your Mac, Windows PC and Linux desktop.</b></p>
 
 <p align="center"><a href="https://ffrafat.github.io/JBLControl/"><b>ffrafat.github.io/JBLControl</b></a></p>
 
@@ -12,6 +12,7 @@
   <a href="../../releases/latest"><img src="https://img.shields.io/github/v/release/ffrafat/JBLControl?label=download" alt="Latest release"></a>
   <img src="https://img.shields.io/badge/macOS-14%2B-blue" alt="macOS 14+">
   <img src="https://img.shields.io/badge/Windows-10%20%26%2011-0078D4" alt="Windows 10 and 11">
+  <img src="https://img.shields.io/badge/Linux-preview-E95420" alt="Linux preview">
   <a href="LICENSE"><img src="https://img.shields.io/github/license/ffrafat/JBLControl" alt="MIT license"></a>
 </p>
 
@@ -39,12 +40,12 @@ or system tray (Windows). No phone, no JBL Portable app.
 - ⚙️ Settings: launch at login, low-battery alerts, update checks
 - 🧪 Built-in diagnostics report, so owners of untested models can help add support
 
-| | Mac | Windows |
-|---|---|---|
-| Where it lives | App window + menu bar icon (click for a compact panel) | App window + system tray icon (click for a compact panel) |
-| Requirements | macOS 14 Sonoma or later, Apple Silicon or Intel | Windows 10 (1809) or later, x64 or Arm64, with Bluetooth |
-| Download | `JBLControl-<version>.dmg` | `JBLControl-win-x64-<version>-setup.exe` (or `win-arm64`) |
-| Status | Stable | **Preview**: verified with a Flip 7 on Windows 11 |
+| | Mac | Windows | Linux |
+|---|---|---|---|
+| Where it lives | App window + menu bar icon (click for a compact panel) | App window + system tray icon (click for a compact panel) | App window + tray icon |
+| Requirements | macOS 14 Sonoma or later, Apple Silicon or Intel | Windows 10 (1809) or later, x64 or Arm64, with Bluetooth | x64 or Arm64 with BlueZ (Ubuntu 22.04+, Fedora, Debian, Arch…) |
+| Download | `JBLControl-<version>.dmg` | `JBLControl-win-x64-<version>-setup.exe` (or `win-arm64`) | `JBLControl-linux-x64-<version>.tar.gz` (or `linux-arm64`) |
+| Status | Stable | **Preview**: verified with a Flip 7 on Windows 11 | **Preview**: new, not yet tried with a speaker |
 
 ## Supported speakers
 
@@ -230,6 +231,30 @@ the same value.
   Smart App Control**. Turning it off is your decision: on many PCs it can't be turned back on without
   resetting Windows, while Microsoft Defender keeps protecting you either way.
 
+## Install on Linux
+
+> **Preview.** The same features as the Mac and Windows apps, in a GNOME-style window that follows your
+> system's light or dark theme and accent color. It talks to your speaker through BlueZ, Linux's Bluetooth
+> service. It's new: if it doesn't find or connect to your speaker, please send **Copy Diagnostics** in an
+> [issue](../../issues/new/choose).
+
+<img src="docs/images/linux-app.png" width="640" alt="JBLControl on Ubuntu: the speaker in the sidebar, presets, and the custom equalizer">
+
+1. **Download** `JBLControl-linux-x64-<version>.tar.gz` from the [latest release](../../releases/latest)
+   (`linux-arm64` for Arm machines).
+2. **Extract it and run the installer** in that folder:
+   ```bash
+   tar xzf JBLControl-linux-x64-*.tar.gz && cd JBLControl-linux-x64-*/ && ./install.sh
+   ```
+   It installs for your user only (no `sudo`) and adds JBLControl to your app menu. Run a newer one's
+   `install.sh` to update; `~/.local/share/jblcontrol/uninstall.sh` removes it.
+3. **Open JBLControl** with your speaker on nearby.
+
+Bluetooth must be running (`sudo systemctl enable --now bluetooth` if it isn't). The tray icon needs a
+desktop that shows them: KDE, Cinnamon, Xfce and Ubuntu's GNOME do; on stock GNOME, install the
+AppIndicator extension. Without a tray, closing the window quits the app. Volume and Keep Awake use
+PipeWire's or PulseAudio's tools (`wpctl`, `pw-play` or `pactl`, `paplay`), which desktops install by default.
+
 ## Build from source
 
 ```bash
@@ -265,6 +290,18 @@ powershell -ExecutionPolicy Bypass -File scripts/build-windows.ps1 -Installer -Z
 write the x64 and arm64 setup programs and portable zips, with their SHA-256 checksums, to `build/`. The
 plan and status of the port are in [windows/PORT_PLAN.md](windows/PORT_PLAN.md).
 
+### Linux
+
+Needs the [.NET 10 SDK](https://learn.microsoft.com/dotnet/core/install/linux). The app is built with
+[Avalonia](https://avaloniaui.net) and talks to BlueZ over D-Bus.
+
+```bash
+dotnet test linux/JBLControl.Linux.slnx                     # protocol tests (shared with the Windows port)
+dotnet run --project linux/JBLControl.Linux                 # run it
+JBLCONTROL_DEMO=1 dotnet run --project linux/JBLControl.Linux   # a pretend Flip 7, to work on the interface
+scripts/build-linux.sh                                      # release tarballs for x64 and arm64, in build/
+```
+
 ## How it works
 
 JBL speakers expose a control service over Bluetooth LE (`65786365-6C70-6F69-6E74-2E636F6D0000`).
@@ -277,6 +314,7 @@ JBLControl speaks the same protocol as JBL's own app. There are two generations,
 | `Sources/JBLControl` | The Mac app: CoreBluetooth, SwiftUI window and menu bar panel, diagnostics |
 | `windows/JBLControlKit.Windows` | The protocol library ported to C#, checked against the same test fixtures |
 | `windows/JBLControl.Windows` | The Windows app: WinUI 3 window and tray, Windows Bluetooth LE |
+| `linux/JBLControl.Linux` | The Linux app: Avalonia window and tray, BlueZ over D-Bus |
 | `windows/Installer` | The Windows installer (Inno Setup) and its artwork |
 | `scripts/generate-catalog.py` | Regenerates the model catalog (Swift and C#) from the JBL app's model data |
 | `scripts/make-icon.py` | Regenerates the Liquid Glass app icon (`Resources/AppIcon.icon`, opens in Icon Composer) |

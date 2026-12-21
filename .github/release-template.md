@@ -17,6 +17,12 @@
    **[Why this happens, and about Smart App Control →](https://github.com/ffrafat/JBLControl#if-windows-blocks-jblcontrol)**
 3. Prefer no installer? Extract the portable **JBLControl-win-x64-{VERSION}.zip** and run `JBLControl.exe`.
 
+**Linux** (preview; x64 or Arm64, with BlueZ: Ubuntu 22.04+, Fedora, Debian, Arch and others)
+
+1. Download **JBLControl-linux-x64-{VERSION}.tar.gz** below (**linux-arm64** for Arm machines).
+2. Extract it and run `./install.sh` in the folder. It installs for your user only, no `sudo` needed, and adds JBLControl to your app menu.
+3. The tray icon needs a desktop with tray support (KDE, Cinnamon, Xfce, Ubuntu's GNOME; on stock GNOME, the AppIndicator extension). Without one, closing the window quits the app.
+
 ### Checksums (SHA-256)
 ```
 {CHECKSUMS}

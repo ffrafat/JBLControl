@@ -1,0 +1,251 @@
+<!--
+    The app's look: Avalonia's Fluent controls restyled after GNOME's libadwaita (colors, rounded cards, bold
+    buttons, sidebar), following the desktop's light or dark style. Colors are libadwaita's named colors.
+-->
+<Application xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:v="using:JBLControl.Linux.Views"
+             x:Class="JBLControl.Linux.App"
+             RequestedThemeVariant="Default"
+             Name="JBLControl">
+
+    <Application.Resources>
+        <ResourceDictionary>
+            <ResourceDictionary.ThemeDictionaries>
+                <ResourceDictionary x:Key="Light">
+                    <SolidColorBrush x:Key="WindowBg" Color="#FAFAFB" />
+                    <SolidColorBrush x:Key="ViewBg" Color="#FFFFFF" />
+                    <SolidColorBrush x:Key="CardBg" Color="#FFFFFF" />
+                    <SolidColorBrush x:Key="SidebarBg" Color="#EBEBED" />
+                    <SolidColorBrush x:Key="PopoverBg" Color="#FFFFFF" />
+                    <SolidColorBrush x:Key="Fg" Color="#CC000006" />
+                    <SolidColorBrush x:Key="DimFg" Color="#8C000006" />
+                    <SolidColorBrush x:Key="ButtonBg" Color="#1A000006" />
+                    <SolidColorBrush x:Key="ButtonHoverBg" Color="#26000006" />
+                    <SolidColorBrush x:Key="ButtonActiveBg" Color="#4D000006" />
+                    <SolidColorBrush x:Key="FlatHoverBg" Color="#12000006" />
+                    <SolidColorBrush x:Key="FlatActiveBg" Color="#29000006" />
+                    <SolidColorBrush x:Key="SelectedBg" Color="#1A000006" />
+                    <SolidColorBrush x:Key="SeparatorBrush" Color="#1F000006" />
+                    <SolidColorBrush x:Key="TrackBg" Color="#1F000006" />
+                    <SolidColorBrush x:Key="AccentFg" Color="#0461BE" />
+                    <SolidColorBrush x:Key="SuccessFg" Color="#1B8553" />
+                    <SolidColorBrush x:Key="WarningFg" Color="#9C6E03" />
+                    <SolidColorBrush x:Key="ErrorFg" Color="#C30000" />
+                    <BoxShadows x:Key="CardShadow">0 0 0 1 #0F000006, 0 1 3 1 #12000006, 0 2 6 2 #08000006</BoxShadows>
+                </ResourceDictionary>
+                <ResourceDictionary x:Key="Dark">
+                    <SolidColorBrush x:Key="WindowBg" Color="#222226" />
+                    <SolidColorBrush x:Key="ViewBg" Color="#1D1D20" />
+                    <SolidColorBrush x:Key="CardBg" Color="#343438" />
+                    <SolidColorBrush x:Key="SidebarBg" Color="#2E2E32" />
+                    <SolidColorBrush x:Key="PopoverBg" Color="#36363A" />
+                    <SolidColorBrush x:Key="Fg" Color="#FFFFFF" />
+                    <SolidColorBrush x:Key="DimFg" Color="#8CFFFFFF" />
+                    <SolidColorBrush x:Key="ButtonBg" Color="#1AFFFFFF" />
+                    <SolidColorBrush x:Key="ButtonHoverBg" Color="#26FFFFFF" />
+                    <SolidColorBrush x:Key="ButtonActiveBg" Color="#4DFFFFFF" />
+                    <SolidColorBrush x:Key="FlatHoverBg" Color="#12FFFFFF" />
+                    <SolidColorBrush x:Key="FlatActiveBg" Color="#29FFFFFF" />
+                    <SolidColorBrush x:Key="SelectedBg" Color="#1AFFFFFF" />
+                    <SolidColorBrush x:Key="SeparatorBrush" Color="#5C000000" />
+                    <SolidColorBrush x:Key="TrackBg" Color="#26FFFFFF" />
+                    <SolidColorBrush x:Key="AccentFg" Color="#78AEED" />
+                    <SolidColorBrush x:Key="SuccessFg" Color="#8FF0A4" />
+                    <SolidColorBrush x:Key="WarningFg" Color="#F8E45C" />
+                    <SolidColorBrush x:Key="ErrorFg" Color="#FF938C" />
+                    <BoxShadows x:Key="CardShadow">0 0 0 1 #24000000, 0 1 3 1 #33000000</BoxShadows>
+                </ResourceDictionary>
+            </ResourceDictionary.ThemeDictionaries>
+
+            <!-- The desktop's accent color replaces these at startup when it reports one (GNOME 47+, KDE). -->
+            <Color x:Key="AccentColor">#3584E4</Color>
+            <SolidColorBrush x:Key="AccentBg" Color="#3584E4" />
+            <SolidColorBrush x:Key="JblOrange" Color="#FA6129" />
+            <FontFamily x:Key="UiFont">Adwaita Sans, Ubuntu Sans, Cantarell, Noto Sans, fonts:Inter#Inter, sans-serif</FontFamily>
+        </ResourceDictionary>
+    </Application.Resources>
+
+    <Application.Styles>
+        <FluentTheme />
+
+        <!-- Windows and text -->
+        <Style Selector="Window">
+            <Setter Property="Background" Value="{DynamicResource WindowBg}" />
+            <Setter Property="Foreground" Value="{DynamicResource Fg}" />
+            <Setter Property="FontFamily" Value="{DynamicResource UiFont}" />
+            <Setter Property="FontSize" Value="14.5" />
+        </Style>
+        <Style Selector="TextBlock.title-1">
+            <Setter Property="FontSize" Value="26" />
+            <Setter Property="FontWeight" Value="ExtraBold" />
+        </Style>
+        <Style Selector="TextBlock.title-2">
+            <Setter Property="FontSize" Value="21" />
+            <Setter Property="FontWeight" Value="ExtraBold" />
+        </Style>
+        <Style Selector="TextBlock.title-4">
+            <Setter Property="FontSize" Value="17" />
+            <Setter Property="FontWeight" Value="Bold" />
+        </Style>
+        <Style Selector="TextBlock.heading">
+            <Setter Property="FontWeight" Value="Bold" />
+        </Style>
+        <Style Selector="TextBlock.caption">
+            <Setter Property="FontSize" Value="12" />
+        </Style>
+        <Style Selector="TextBlock.dim">
+            <Setter Property="Foreground" Value="{DynamicResource DimFg}" />
+        </Style>
+        <Style Selector="v|SymbolIcon.dim">
+            <Setter Property="Foreground" Value="{DynamicResource DimFg}" />
+        </Style>
+
+        <!-- Cards and boxed lists (libadwaita .card, .boxed-list) -->
+        <Style Selector="Border.card">
+            <Setter Property="Background" Value="{DynamicResource CardBg}" />
+            <Setter Property="CornerRadius" Value="12" />
+            <Setter Property="BoxShadow" Value="{DynamicResource CardShadow}" />
+        </Style>
+        <Style Selector="Border.row-separator">
+            <Setter Property="Height" Value="1" />
+            <Setter Property="Background" Value="{DynamicResource SeparatorBrush}" />
+        </Style>
+        <Style Selector="Border.pill">
+            <Setter Property="Background" Value="{DynamicResource ButtonBg}" />
+            <Setter Property="CornerRadius" Value="999" />
+            <Setter Property="Padding" Value="10,4" />
+        </Style>
+
+        <!-- Buttons (libadwaita: bold label, 6 px radius, translucent fill) -->
+        <Style Selector="Button, ToggleButton, DropDownButton">
+            <Setter Property="CornerRadius" Value="6" />
+            <Setter Property="Padding" Value="12,6" />
+            <Setter Property="MinHeight" Value="34" />
+            <Setter Property="FontWeight" Value="Bold" />
+            <Setter Property="BorderThickness" Value="0" />
+            <Setter Property="Background" Value="{DynamicResource ButtonBg}" />
+            <Setter Property="Foreground" Value="{DynamicResource Fg}" />
+            <Setter Property="VerticalContentAlignment" Value="Center" />
+        </Style>
+        <Style Selector=":is(Button):pointerover /template/ ContentPresenter#PART_ContentPresenter">
+            <Setter Property="Background" Value="{DynamicResource ButtonHoverBg}" />
+            <Setter Property="Foreground" Value="{DynamicResource Fg}" />
+        </Style>
+        <Style Selector=":is(Button):pressed /template/ ContentPresenter#PART_ContentPresenter">
+            <Setter Property="Background" Value="{DynamicResource ButtonActiveBg}" />
+            <Setter Property="Foreground" Value="{DynamicResource Fg}" />
+        </Style>
+        <Style Selector=":is(Button):disabled /template/ ContentPresenter#PART_ContentPresenter">
+            <Setter Property="Background" Value="{DynamicResource ButtonBg}" />
+            <Setter Property="Foreground" Value="{DynamicResource Fg}" />
+            <Setter Property="Opacity" Value="0.5" />
+        </Style>
+        <Style Selector="Button.flat, ToggleButton.flat">
+            <Setter Property="Background" Value="Transparent" />
+        </Style>
+        <Style Selector="Button.flat:pointerover /template/ ContentPresenter#PART_ContentPresenter, ToggleButton.flat:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+            <Setter Property="Background" Value="{DynamicResource FlatHoverBg}" />
+        </Style>
+        <Style Selector="Button.flat:pressed /template/ ContentPresenter#PART_ContentPresenter">
+            <Setter Property="Background" Value="{DynamicResource FlatActiveBg}" />
+        </Style>
+        <Style Selector="Button.flat:disabled /template/ ContentPresenter#PART_ContentPresenter">
+            <Setter Property="Background" Value="Transparent" />
+        </Style>
+        <Style Selector="Button.circular, ToggleButton.circular">
+            <Setter Property="CornerRadius" Value="999" />
+            <Setter Property="Padding" Value="0" />
+            <Setter Property="Width" Value="34" />
+            <Setter Property="Height" Value="34" />
+            <Setter Property="HorizontalContentAlignment" Value="Center" />
+        </Style>
+        <Style Selector="Button.pill">
+            <Setter Property="CornerRadius" Value="999" />
+            <Setter Property="Padding" Value="24,8" />
+        </Style>
+        <Style Selector="Button.small">
+            <Setter Property="MinHeight" Value="26" />
+            <Setter Property="Padding" Value="10,2" />
+            <Setter Property="FontSize" Value="13" />
+        </Style>
+
+        <!-- Suggested and destructive actions, and checked toggles, use the accent color -->
+        <Style Selector="Button.suggested">
+            <Setter Property="Background" Value="{DynamicResource AccentBg}" />
+            <Setter Property="Foreground" Value="White" />
+        </Style>
+        <Style Selector="Button.suggested:pointerover /template/ ContentPresenter#PART_ContentPresenter, Button.suggested:pressed /template/ ContentPresenter#PART_ContentPresenter">
+            <Setter Property="Background" Value="{DynamicResource AccentBg}" />
+            <Setter Property="Foreground" Value="White" />
+            <Setter Property="Opacity" Value="0.9" />
+        </Style>
+        <Style Selector="Button.destructive">
+            <Setter Property="Background" Value="#E01B24" />
+            <Setter Property="Foreground" Value="White" />
+        </Style>
+        <Style Selector="Button.destructive:pointerover /template/ ContentPresenter#PART_ContentPresenter, Button.destructive:pressed /template/ ContentPresenter#PART_ContentPresenter">
+            <Setter Property="Background" Value="#E01B24" />
+            <Setter Property="Foreground" Value="White" />
+            <Setter Property="Opacity" Value="0.9" />
+        </Style>
+        <Style Selector="ToggleButton:checked /template/ ContentPresenter#PART_ContentPresenter, ToggleButton:checked:pointerover /template/ ContentPresenter#PART_ContentPresenter, ToggleButton:checked:pressed /template/ ContentPresenter#PART_ContentPresenter">
+            <Setter Property="Background" Value="{DynamicResource AccentBg}" />
+            <Setter Property="Foreground" Value="White" />
+        </Style>
+        <Style Selector="ToggleButton:checked:disabled /template/ ContentPresenter#PART_ContentPresenter">
+            <Setter Property="Opacity" Value="0.55" />
+        </Style>
+
+        <!-- Sidebar rows (libadwaita .navigation-sidebar) -->
+        <Style Selector="Button.sidebar-row">
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="HorizontalAlignment" Value="Stretch" />
+            <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+            <Setter Property="Padding" Value="10,7" />
+            <Setter Property="FontWeight" Value="Normal" />
+        </Style>
+        <Style Selector="Button.sidebar-row:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+            <Setter Property="Background" Value="{DynamicResource FlatHoverBg}" />
+        </Style>
+        <Style Selector="Button.sidebar-row.selected">
+            <Setter Property="Background" Value="{DynamicResource SelectedBg}" />
+        </Style>
+        <Style Selector="Button.sidebar-row.selected:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+            <Setter Property="Background" Value="{DynamicResource ButtonHoverBg}" />
+        </Style>
+
+        <!-- Inputs -->
+        <Style Selector="TextBox">
+            <Setter Property="CornerRadius" Value="6" />
+            <Setter Property="BorderThickness" Value="0" />
+            <Setter Property="Background" Value="{DynamicResource ButtonBg}" />
+            <Setter Property="MinHeight" Value="34" />
+            <Setter Property="VerticalContentAlignment" Value="Center" />
+        </Style>
+        <Style Selector="TextBox:pointerover /template/ Border#PART_BorderElement, TextBox:focus /template/ Border#PART_BorderElement">
+            <Setter Property="Background" Value="{DynamicResource ButtonBg}" />
+        </Style>
+        <Style Selector="TextBox:focus /template/ Border#PART_BorderElement">
+            <Setter Property="BorderBrush" Value="{DynamicResource AccentBg}" />
+            <Setter Property="BorderThickness" Value="2" />
+        </Style>
+        <Style Selector="MenuFlyoutPresenter">
+            <Setter Property="Background" Value="{DynamicResource PopoverBg}" />
+            <Setter Property="CornerRadius" Value="12" />
+            <Setter Property="Padding" Value="6" />
+            <Setter Property="BorderThickness" Value="0" />
+        </Style>
+        <Style Selector="MenuItem">
+            <Setter Property="CornerRadius" Value="6" />
+            <Setter Property="FontFamily" Value="{DynamicResource UiFont}" />
+        </Style>
+        <Style Selector="ToolTip">
+            <Setter Property="CornerRadius" Value="6" />
+            <Setter Property="FontFamily" Value="{DynamicResource UiFont}" />
+        </Style>
+        <Style Selector="ScrollViewer">
+            <Setter Property="AllowAutoHide" Value="True" />
+        </Style>
+    </Application.Styles>
+</Application>

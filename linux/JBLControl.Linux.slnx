@@ -1,0 +1,5 @@
+<Solution>
+  <Project Path="JBLControl.Linux/JBLControl.Linux.csproj" />
+  <Project Path="../windows/JBLControlKit.Windows/JBLControlKit.Windows.csproj" />
+  <Project Path="../windows/JBLControlKit.Windows.Tests/JBLControlKit.Windows.Tests.csproj" />
+</Solution>

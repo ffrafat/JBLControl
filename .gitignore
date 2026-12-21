@@ -11,3 +11,8 @@ windows/**/obj/
 windows/build/
 windows/.vs/
 windows/JBLControl.Windows/AppPackages/
+
+# Linux (C# / Avalonia)
+linux/**/bin/
+linux/**/obj/
+linux/build/

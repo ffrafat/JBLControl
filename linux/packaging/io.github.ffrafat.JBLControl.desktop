@@ -1,0 +1,12 @@
+[Desktop Entry]
+Type=Application
+Name=JBLControl
+GenericName=Speaker Control
+Comment=Control your JBL speaker's equalizer, battery and settings over Bluetooth
+Exec=jblcontrol
+Icon=io.github.ffrafat.JBLControl
+Terminal=false
+Categories=AudioVideo;Audio;Settings;HardwareSettings;
+Keywords=JBL;speaker;bluetooth;equalizer;EQ;battery;
+StartupWMClass=io.github.ffrafat.JBLControl
+SingleMainWindow=true
