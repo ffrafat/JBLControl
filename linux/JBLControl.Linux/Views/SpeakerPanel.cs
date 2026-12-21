@@ -62,6 +62,12 @@ public sealed class SpeakerPanel : UserControl
     private readonly UniformGrid presetGrid = new() { Rows = 1, IsVisible = false };
     private SpeakerModel? presetsBuiltFor;
     private readonly List<(ToggleButton Button, EQPreset Preset)> presetButtons = new();
+    private readonly Border bassBoostCard;
+    private readonly StackPanel bassBoostButtons = new() { Orientation = Orientation.Horizontal, Spacing = 4, HorizontalAlignment = HorizontalAlignment.Right };
+    private readonly List<(ToggleButton Button, BassBoostMode Mode)> bassBoostModeButtons = new();
+    private readonly SymbolIcon bassBoostLightIcon = new("lightbulb");
+    private readonly ToggleSwitch bassBoostLightSwitch = new() { OnContent = null, OffContent = null, MinWidth = 0 };
+    private bool settingLightSwitch;
     private readonly Border equalizerCard;
     private readonly TextBlock savedName = new() { Classes = { "dim", "caption" }, VerticalAlignment = VerticalAlignment.Center, MaxWidth = 140, TextTrimming = TextTrimming.CharacterEllipsis };
     private readonly StackPanel lockedLabel = new() { Orientation = Orientation.Horizontal, Spacing = 4, VerticalAlignment = VerticalAlignment.Center };
@@ -190,6 +196,52 @@ public sealed class SpeakerPanel : UserControl
         equalizerCard = Ui.Card(new StackPanel { Spacing = 14, Children = { eqHeader, equalizer, experimentalButton } }, new Thickness(18, 14, 18, 14));
         equalizerCard.IsVisible = false;
 
+        var bassModeRow = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,*"), Margin = new Thickness(0, 0, 0, 8) };
+        bassModeRow.Children.Add(new StackPanel
+        {
+            Orientation = Orientation.Horizontal, Spacing = 8, VerticalAlignment = VerticalAlignment.Center,
+            Children = { new SymbolIcon("speaker-wide"), new TextBlock { Text = "Bass Boost", Classes = { "dim", "caption" }, VerticalAlignment = VerticalAlignment.Center } },
+        });
+        foreach (var mode in new[] { BassBoostMode.Off, BassBoostMode.Deep, BassBoostMode.Punchy })
+        {
+            var button = new ToggleButton
+            {
+                Content = mode.Label(),
+                CornerRadius = new CornerRadius(999),
+                Padding = new Thickness(10, 4),
+                FontSize = 12,
+            };
+            button.Click += (_, _) =>
+            {
+                speaker.SetBassBoost(mode);
+                Render();
+            };
+            bassBoostButtons.Children.Add(button);
+            bassBoostModeButtons.Add((button, mode));
+        }
+        Grid.SetColumn(bassBoostButtons, 1);
+        bassModeRow.Children.Add(bassBoostButtons);
+
+        bassBoostLightSwitch.IsCheckedChanged += (_, _) =>
+        {
+            if (settingLightSwitch) return;
+            speaker.SetBassBoostLight(bassBoostLightSwitch.IsChecked ?? false);
+        };
+        var bassLightRow = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto"), Margin = new Thickness(0, 8, 0, 0) };
+        bassLightRow.Children.Add(new StackPanel
+        {
+            Orientation = Orientation.Horizontal, Spacing = 8, VerticalAlignment = VerticalAlignment.Center,
+            Children = { bassBoostLightIcon, new TextBlock { Text = "Bass Boost Light", Classes = { "dim", "caption" }, VerticalAlignment = VerticalAlignment.Center } },
+        });
+        Grid.SetColumn(bassBoostLightSwitch, 1);
+        bassLightRow.Children.Add(bassBoostLightSwitch);
+
+        bassBoostCard = Ui.Card(new StackPanel
+        {
+            Children = { bassModeRow, new Border { Classes = { "row-separator" } }, bassLightRow },
+        }, new Thickness(14, 10));
+        bassBoostCard.IsVisible = false;
+
         noEqCard = Ui.Card(new StackPanel
         {
             Spacing = 6, HorizontalAlignment = HorizontalAlignment.Center,
@@ -209,7 +261,7 @@ public sealed class SpeakerPanel : UserControl
         Content = new StackPanel
         {
             Spacing = 16,
-            Children = { searchingCard, header, volumeRow, lockedNotice, presetGrid, equalizerCard, noEqCard },
+            Children = { searchingCard, header, volumeRow, lockedNotice, presetGrid, bassBoostCard, equalizerCard, noEqCard },
         };
 
         speaker.PropertyChanged += (_, _) => Render();
@@ -239,6 +291,7 @@ public sealed class SpeakerPanel : UserControl
         var presets = model?.PickerPresets ?? new List<EQPreset>();
         presetGrid.IsVisible = connected && hasEq && presets.Count > 1;
         if (connected && hasEq) RenderPresets(model!, presets, enabled: ready && speaker.CanEditEq);
+        RenderBassBoost(connected, model);
         lockedNotice.IsVisible = connected && hasEq && speaker.CanWrite && speaker.EqLocked;
 
         // Presets are fixed tunings; the equalizer only appears for Custom (or models without presets).
@@ -426,6 +479,30 @@ public sealed class SpeakerPanel : UserControl
         {
             button.IsChecked = preset.Category == active;
             button.IsEnabled = enabled;
+        }
+    }
+
+    private void RenderBassBoost(bool connected, SpeakerModel? model)
+    {
+        bool show = connected && model?.HasBassBoost == true;
+        bassBoostCard.IsVisible = show;
+        if (!show) return;
+        foreach (var (button, mode) in bassBoostModeButtons)
+        {
+            button.IsChecked = speaker.BassBoost == mode;
+            button.IsEnabled = speaker.CanWrite;
+        }
+        bool lightOn = speaker.BassBoostLight ?? true;
+        bassBoostLightIcon.Opacity = lightOn ? 1.0 : 0.5;
+        settingLightSwitch = true;
+        try
+        {
+            bassBoostLightSwitch.IsChecked = lightOn;
+            bassBoostLightSwitch.IsEnabled = speaker.CanWrite && speaker.BassBoostLight is not null;
+        }
+        finally
+        {
+            settingLightSwitch = false;
         }
     }
 

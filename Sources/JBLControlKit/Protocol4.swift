@@ -40,18 +40,119 @@ public struct P4Message: Equatable, Sendable {
     }
 
     /// `feature → value` pairs of a GET reply or notification.
+    /// Real Protocol 4 replies/notifications (`0x0001`, `0x0003`) carry a 2-byte `00 00` status prefix before the TLV list.
     public var features: [UInt16: [UInt8]] {
+        let hasStatusPrefix = command == Self.notification || (payload.count >= 2 && payload[0] == 0x00 && payload[1] == 0x00)
+        if hasStatusPrefix, let parsed = parseFeatures(startingAt: 2) {
+            return parsed
+        }
+        if let parsed = parseFeatures(startingAt: 0) {
+            return parsed
+        }
+        if payload.count >= 2, payload[0] == 0x00, payload[1] == 0x00, let parsed = parseFeatures(startingAt: 2) {
+            return parsed
+        }
+        return [:]
+    }
+
+    private func parseFeatures(startingAt start: Int) -> [UInt16: [UInt8]]? {
+        guard start <= payload.count else { return nil }
         var out: [UInt16: [UInt8]] = [:]
-        var o = 0
-        let p = payload
-        while o + 4 <= p.count {
-            let feature = UInt16(p[o]) | UInt16(p[o + 1]) << 8
-            let length = Int(p[o + 2]) | Int(p[o + 3]) << 8
-            guard o + 4 + length <= p.count else { break }
-            out[feature] = Array(p[(o + 4)..<(o + 4 + length)])
+        var o = start
+        while o + 4 <= payload.count {
+            let feature = UInt16(payload[o]) | UInt16(payload[o + 1]) << 8
+            let length = Int(payload[o + 2]) | Int(payload[o + 3]) << 8
+            guard o + 4 + length <= payload.count else { return nil }
+            out[feature] = Array(payload[(o + 4)..<(o + 4 + length)])
             o += 4 + length
         }
-        return out
+        return o == payload.count ? out : nil
+    }
+}
+
+/// Protocol 4 device-info features (`0x0001` GET / `0x0003` notification), confirmed on JBL Boombox 4 (`0x214E`).
+public enum P4Info {
+    public static let productID: UInt16 = 0x0004
+    public static let color: UInt16 = 0x0005
+    public static let name: UInt16 = 0x0006
+    public static let firmware: UInt16 = 0x000C
+    public static let battery: UInt16 = 0x000D
+
+    public static let readRequest = P4Message.get([productID, color, name, firmware, battery])
+
+    public static func parse(_ message: P4Message) -> [InfoToken] {
+        let f = message.features
+        var tokens: [InfoToken] = []
+        if let v = f[name], !v.isEmpty {
+            tokens.append(.name(String(decoding: v, as: UTF8.self)))
+        }
+        if let v = f[productID], v.count >= 2 {
+            tokens.append(.productID(UInt16(v[0]) | UInt16(v[1]) << 8))
+        }
+        if let v = f[color], !v.isEmpty {
+            tokens.append(.color(v[0]))
+        }
+        if let v = f[battery], !v.isEmpty {
+            tokens.append(.battery(level: Int(v[0] & 0x7F), charging: v[0] & 0x80 != 0))
+        }
+        if let v = f[firmware], !v.isEmpty {
+            tokens.append(.firmware(FirmwareVersion.format(v)))
+        }
+        return tokens
+    }
+}
+
+/// Bass Boost modes on Protocol 4 speakers with `BASS_BOOST_SUPPORT` (confirmed on JBL Boombox 4, feature `0x2009`).
+public enum BassBoostMode: UInt8, CaseIterable, Identifiable, Sendable {
+    case off = 0x01
+    case deep = 0x81
+    case punchy = 0x82
+
+    public var id: UInt8 { rawValue }
+
+    public var name: String {
+        switch self {
+        case .off: "Off"
+        case .deep: "Deep"
+        case .punchy: "Punchy"
+        }
+    }
+
+    public static func decode(_ byte: UInt8) -> BassBoostMode {
+        guard byte & 0x80 != 0 else { return .off }
+        return byte == 0x82 ? .punchy : .deep
+    }
+}
+
+/// Protocol 4 Bass Boost control (`0x2009`), confirmed on JBL Boombox 4 (`0x214E`).
+public enum P4BassBoost {
+    public static let featureID: UInt16 = 0x2009
+
+    public static let readRequest = P4Message.get([featureID])
+
+    public static func setRequest(_ mode: BassBoostMode) -> P4Message {
+        P4Message.set([(featureID, [mode.rawValue])])
+    }
+
+    public static func parse(_ message: P4Message) -> BassBoostMode? {
+        guard let v = message.features[featureID], let byte = v.first else { return nil }
+        return BassBoostMode.decode(byte)
+    }
+}
+
+/// Protocol 4 Bass Boost Light (horn/logo LED) control (`0x0D45`), from JBL One (`V5BassBoostLight`).
+public enum P4BassBoostLight {
+    public static let featureID: UInt16 = 0x0D45
+
+    public static let readRequest = P4Message.get([featureID])
+
+    public static func setRequest(enabled: Bool) -> P4Message {
+        P4Message.set([(featureID, [enabled ? 0x01 : 0x00])])
+    }
+
+    public static func parse(_ message: P4Message) -> Bool? {
+        guard let v = message.features[featureID], let byte = v.first else { return nil }
+        return byte != 0x00
     }
 }
 

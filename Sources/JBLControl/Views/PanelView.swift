@@ -84,6 +84,10 @@ struct SpeakerControls: View {
                 if model.pickerPresets.count > 1 {
                     PresetPicker().disabled(!ready || !speaker.canEditEQ)
                 }
+                if model.hasBassBoost {
+                    BassBoostRow()
+                        .transition(.opacity)
+                }
                 if speaker.eqLocked, speaker.canWrite {
                     EQLockedNotice()
                         .transition(.opacity)

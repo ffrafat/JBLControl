@@ -54,7 +54,7 @@ public static class GeneratedCatalog
         new SpeakerModel(productId: 0x214E, name: "JBL Boombox 4", family: ProtocolFamily.Protocol4Parametric, support: SupportLevel.Experimental, formFactor: FormFactor.Boombox, presets: flip7_preset_eq,
                      colors: new Dictionary<byte, SpeakerColor> {
                      [0x00] = new SpeakerColor("Black", 0xB1B1B1, 0x434343), [0x01] = new SpeakerColor("White", 0xB1B1B1, 0x434343), [0x02] = new SpeakerColor("Blue", 0xADCBD8, 0x1A1F50), [0x05] = new SpeakerColor("Purple", 0xC6B7D9, 0x5A3A8C), [0x14] = new SpeakerColor("Brown", 0xE1D2B7, 0x956200), [0x1A] = new SpeakerColor("Squad", 0xC0C4B7, 0x3A412C), [0x1F] = new SpeakerColor("Orange", 0xE1D2B7, 0x956200)
-                     }),
+                     }, hasBassBoost: true),
         new SpeakerModel(productId: 0x2132, name: "JBL Grip", family: ProtocolFamily.Protocol4Quantized, support: SupportLevel.Experimental, formFactor: FormFactor.Compact, presets: Array.Empty<EQPreset>(),
                      colors: new Dictionary<byte, SpeakerColor> {
                      [0x00] = new SpeakerColor("Black", 0xB1B1B1, 0x434343), [0x01] = new SpeakerColor("White", 0xB1B1B1, 0x434343), [0x02] = new SpeakerColor("Blue", 0xADCBD8, 0x1A1F50), [0x03] = new SpeakerColor("Red", 0xE1D1D6, 0x8D5260), [0x04] = new SpeakerColor("Green", 0xBAC0AD, 0x3A412C), [0x05] = new SpeakerColor("Purple", 0xC6B7D9, 0x5A3A8C), [0x18] = new SpeakerColor("Yellow", 0xFFD675, 0xF0EADD), [0x19] = new SpeakerColor("Rose", 0xE07784, 0xF3DEE5), [0x1A] = new SpeakerColor("Squad", 0xC0C4B7, 0x3A412C), [0x1B] = new SpeakerColor("Turquoise", 0xAEE6DB, 0x28605E), [0x1C] = new SpeakerColor("Peachorange", 0xFE6E2C, 0xF9D3C1)

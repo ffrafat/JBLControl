@@ -122,10 +122,12 @@ public struct SpeakerModel: Sendable, Identifiable {
     public let formFactor: FormFactor
     public let presets: [EQPreset]
     public let colors: [UInt8: SpeakerColor]
+    public let hasBassBoost: Bool
     public var id: UInt16 { productID }
 
     public init(productID: UInt16, name: String, family: ProtocolFamily, support: SupportLevel,
-                formFactor: FormFactor, presets: [EQPreset], colors: [UInt8: SpeakerColor]) {
+                formFactor: FormFactor, presets: [EQPreset], colors: [UInt8: SpeakerColor],
+                hasBassBoost: Bool = false) {
         self.productID = productID
         self.name = name
         self.family = family
@@ -133,6 +135,7 @@ public struct SpeakerModel: Sendable, Identifiable {
         self.formFactor = formFactor
         self.presets = presets
         self.colors = colors
+        self.hasBassBoost = hasBassBoost
     }
 
     public func color(_ code: UInt8?) -> SpeakerColor {

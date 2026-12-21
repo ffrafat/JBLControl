@@ -36,6 +36,8 @@ final class SpeakerManager: NSObject {
     private(set) var battery: Int?
     private(set) var isCharging = false
     private(set) var firmware: String?
+    private(set) var bassBoost: BassBoostMode?
+    private(set) var bassBoostLight: Bool?
     private(set) var eq: EQSnapshot?
     /// Last known custom curve; survives replies that don't carry it.
     private(set) var customGains: [Float] = []
@@ -144,9 +146,29 @@ final class SpeakerManager: NSObject {
         if !browsing, status == .connected { central.stopScan() }
     }
 
+    private func infoRequests() -> [Data] {
+        guard model?.family.usesProtocol4 == true else { return [Frame.requestInfo.encoded] }
+        let extra = model?.hasBassBoost == true
+            ? P4BassBoost.readRequest.packets + P4BassBoostLight.readRequest.packets
+            : []
+        return P4Info.readRequest.packets + extra
+    }
+
     func refresh() {
         guard status == .connected else { return }
-        enqueue([Frame.requestInfo.encoded] + (codec?.readRequests() ?? []))
+        enqueue(infoRequests() + (codec?.readRequests() ?? []))
+    }
+
+    func setBassBoost(_ mode: BassBoostMode) {
+        guard status == .connected, canWrite, model?.hasBassBoost == true else { return }
+        bassBoost = mode
+        enqueue(P4BassBoost.setRequest(mode).packets + P4BassBoost.readRequest.packets)
+    }
+
+    func setBassBoostLight(_ enabled: Bool) {
+        guard status == .connected, canWrite, model?.hasBassBoost == true else { return }
+        bassBoostLight = enabled
+        enqueue(P4BassBoostLight.setRequest(enabled: enabled).packets + P4BassBoostLight.readRequest.packets)
     }
 
     func select(_ preset: EQPreset) {
@@ -212,7 +234,7 @@ final class SpeakerManager: NSObject {
     func choose(_ speaker: DiscoveredSpeaker) {
         remember(name: speaker.name, productID: speaker.productID, id: speaker.id)
         clearDeviceState()
-        name = nil; colorCode = nil; battery = nil; firmware = nil; eq = nil
+        name = nil; colorCode = nil; battery = nil; firmware = nil; bassBoost = nil; bassBoostLight = nil; eq = nil
         if let pid = speaker.productID { setProductID(pid) }
         connect(speaker.peripheral)
     }
@@ -222,7 +244,7 @@ final class SpeakerManager: NSObject {
         if let peripheral { central.cancelPeripheralConnection(peripheral) }
         peripheral = nil
         clearDeviceState()
-        name = nil; productID = nil; colorCode = nil; battery = nil; firmware = nil; eq = nil
+        name = nil; productID = nil; colorCode = nil; battery = nil; firmware = nil; bassBoost = nil; bassBoostLight = nil; eq = nil
         status = .searching
         scan()
     }
@@ -302,7 +324,7 @@ final class SpeakerManager: NSObject {
 
     /// Forget what the last speaker reported, so none of it shows for whichever speaker connects next.
     private func clearDeviceInfo() {
-        name = nil; colorCode = nil; battery = nil; isCharging = false; firmware = nil; eq = nil
+        name = nil; colorCode = nil; battery = nil; isCharging = false; firmware = nil; bassBoost = nil; bassBoostLight = nil; eq = nil
     }
 
     private func clearDeviceState() {
@@ -364,7 +386,8 @@ final class SpeakerManager: NSObject {
         pollTask = Task { [weak self] in
             while !Task.isCancelled {
                 try? await Task.sleep(for: .seconds(60))
-                self?.enqueue([Frame.requestInfo.encoded])
+                guard let self else { return }
+                self.enqueue(self.infoRequests())
             }
         }
     }
@@ -372,6 +395,11 @@ final class SpeakerManager: NSObject {
     // MARK: Incoming
 
     private func handle(_ message: Incoming) {
+        if case .p4(let p4) = message {
+            for token in P4Info.parse(p4) { applyInfoToken(token) }
+            if let mode = P4BassBoost.parse(p4) { bassBoost = mode }
+            if let light = P4BassBoostLight.parse(p4) { bassBoostLight = light }
+        }
         if let codec, let snapshot = codec.parse(message) {
             let superseded = eqNext != nil
             if eqInFlight { eqWriteFinished() }
@@ -385,16 +413,7 @@ final class SpeakerManager: NSObject {
         guard case .legacy(let frame) = message else { return }
         switch Command(rawValue: frame.command) {
         case .info:
-            for token in InfoToken.parseAll(frame.payload) {
-                switch token {
-                case .name(let n): name = n
-                case .productID(let pid): setProductID(pid)
-                case .color(let c): colorCode = c
-                case .battery(let level, let charging): batteryChanged(level, charging: charging)
-                case .firmware(let f): firmware = f
-                default: break
-                }
-            }
+            for token in InfoToken.parseAll(frame.payload) { applyInfoToken(token) }
         case .version:
             firmware = FirmwareVersion.format(frame.payload)
         case .notifyEQChange:
@@ -404,6 +423,17 @@ final class SpeakerManager: NSObject {
             if [Command.setAdvancedEQ.rawValue, 0x6E].contains(frame.payload.first) { eqWriteFinished() }
         default:
             break
+        }
+    }
+
+    private func applyInfoToken(_ token: InfoToken) {
+        switch token {
+        case .name(let n): name = n
+        case .productID(let pid): setProductID(pid)
+        case .color(let c): colorCode = c
+        case .battery(let level, let charging): batteryChanged(level, charging: charging)
+        case .firmware(let f): firmware = f
+        default: break
         }
     }
 
@@ -462,7 +492,8 @@ final class SpeakerManager: NSObject {
         enqueue([
             Frame.requestInfo.encoded, Frame.requestVersion.encoded, Frame(0x61).encoded,
             Frame(0x6C, [0x00]).encoded, Frame.requestEQ.encoded,
-        ] + P4Message.set([(P4EQ.query, [0xFF])]).packets)
+        ] + P4Info.readRequest.packets + P4BassBoost.readRequest.packets + P4BassBoostLight.readRequest.packets
+          + P4Message.set([(P4EQ.query, [0xFF])]).packets)
         try? await Task.sleep(for: .seconds(3))
     }
 
@@ -559,7 +590,8 @@ extension SpeakerManager: @preconcurrency CBCentralManagerDelegate {
         if !browsing { central.stopScan() }
         connectWatchdog?.cancel()
         let advertised = discovered.first { $0.id == p.identifier }
-        remember(name: advertised?.name, productID: advertised?.productID ?? productID, id: p.identifier)
+        if name == nil { name = advertised?.name ?? p.name }
+        remember(name: advertised?.name ?? p.name, productID: advertised?.productID ?? productID, id: p.identifier)
         gattSummary = []
         p.discoverServices(nil)
     }
@@ -614,7 +646,7 @@ extension SpeakerManager: @preconcurrency CBPeripheralDelegate {
         log.info("control channel ready")
         decoder = MessageDecoder()
         status = .connected
-        enqueue([Frame.requestInfo.encoded, Frame.requestVersion.encoded] + (codec?.readRequests() ?? []))
+        enqueue(infoRequests() + [Frame.requestVersion.encoded] + (codec?.readRequests() ?? []))
         startPolling()
     }
 

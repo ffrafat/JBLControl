@@ -159,6 +159,82 @@ import Testing
     #expect(d.feed(packets[2]) == [.p4(big)])
 }
 
+@Test func boombox4NotificationEQParses() throws {
+    let model = try #require(Catalog.model(0x214E))
+    let codec = EQCodec(model: model)
+    var d = MessageDecoder()
+    // Captured from a real JBL Boombox 4 (PID 214E, firmware 26.32.10) answering 0E01=FF with Signature (0x80 -> 0x06).
+    let packet = bytes("""
+    00 DD 03 00 01 00 74 00 00 00 02 0E 6E 00 80 01 07 00 00 00 00 00 00 BB 80 00 00 00 00 00 00 00 00 \
+    00 42 FA 00 00 00 00 00 00 3F 34 FD F4 01 43 7A 00 00 00 00 00 00 40 00 00 00 01 43 FA 00 00 00 00 \
+    00 00 40 00 00 00 01 44 7A 00 00 00 00 00 00 40 00 00 00 01 44 FA 00 00 00 00 00 00 40 00 00 00 01 \
+    45 7A 00 00 00 00 00 00 40 00 00 00 02 45 FA 00 00 00 00 00 00 3F 34 FD F4
+    """)
+    let incoming = try #require(d.feed(packet).first)
+    #expect(codec.parse(incoming) == EQSnapshot(activeCategory: 0x06, gains: nil))
+}
+
+@Test func boombox4InfoParses() throws {
+    var d = MessageDecoder()
+    // Captured from the same JBL Boombox 4 (PID 214E) answering P4 GET 0x0004..0x000D.
+    let packet = bytes("""
+    00 DD 01 00 01 00 2A 00 00 00 04 00 02 00 4E 21 05 00 01 00 00 \
+    06 00 0D 00 4A 42 4C 20 42 6F 6F 6D 62 6F 78 20 34 \
+    0C 00 03 00 1A 20 0A 0D 00 01 00 E4
+    """)
+    guard case .p4(let msg) = try #require(d.feed(packet).first) else {
+        Issue.record("Expected P4 message")
+        return
+    }
+    #expect(P4Info.parse(msg) == [
+        .name("JBL Boombox 4"),
+        .productID(0x214E),
+        .color(0x00),
+        .battery(level: 100, charging: true),
+        .firmware("26.32.10"),
+    ])
+}
+
+@Test func boombox4BassBoostParsesAndEncodes() throws {
+    let boombox4 = try #require(Catalog.model(0x214E))
+    #expect(boombox4.hasBassBoost)
+    #expect(!flip7.hasBassBoost)
+
+    var d = MessageDecoder()
+    for (hex, expected): (String, BassBoostMode) in [
+        ("00 DD 03 00 01 00 07 00 00 00 09 20 01 00 81", .deep),
+        ("00 DD 03 00 01 00 07 00 00 00 09 20 01 00 82", .punchy),
+        ("00 DD 03 00 01 00 07 00 00 00 09 20 01 00 01", .off),
+    ] {
+        guard case .p4(let msg) = try #require(d.feed(bytes(hex)).first) else {
+            Issue.record("Expected P4 message")
+            return
+        }
+        #expect(P4BassBoost.parse(msg) == expected)
+    }
+    #expect(P4BassBoost.readRequest.packets == [bytes("00 DD 01 00 01 00 02 00 09 20")])
+    #expect(P4BassBoost.setRequest(.deep).packets == [bytes("00 DD 02 00 01 00 05 00 09 20 01 00 81")])
+    #expect(P4BassBoost.setRequest(.punchy).packets == [bytes("00 DD 02 00 01 00 05 00 09 20 01 00 82")])
+    #expect(P4BassBoost.setRequest(.off).packets == [bytes("00 DD 02 00 01 00 05 00 09 20 01 00 01")])
+}
+
+@Test func boombox4BassBoostLightParsesAndEncodes() throws {
+    var d = MessageDecoder()
+    for (hex, expected): (String, Bool) in [
+        ("00 DD 03 00 01 00 07 00 00 00 45 0D 01 00 01", true),
+        ("00 DD 03 00 01 00 07 00 00 00 45 0D 01 00 00", false),
+    ] {
+        guard case .p4(let msg) = try #require(d.feed(bytes(hex)).first) else {
+            Issue.record("Expected P4 message")
+            return
+        }
+        #expect(P4BassBoostLight.parse(msg) == expected)
+    }
+    #expect(P4BassBoostLight.readRequest.packets == [bytes("00 DD 01 00 01 00 02 00 45 0D")])
+    #expect(P4BassBoostLight.setRequest(enabled: true).packets == [bytes("00 DD 02 00 01 00 05 00 45 0D 01 00 01")])
+    #expect(P4BassBoostLight.setRequest(enabled: false).packets == [bytes("00 DD 02 00 01 00 05 00 45 0D 01 00 00")])
+}
+
 // MARK: Speaker identity
 
 @Test func sameSpeakerAcrossRotatedAddressesAndTruncatedNames() {

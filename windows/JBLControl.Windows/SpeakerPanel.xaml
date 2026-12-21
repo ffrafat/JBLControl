@@ -133,6 +133,40 @@
         <!-- PresetPicker.swift: one toggle per preset, then Custom. Filled in from code. -->
         <Grid x:Name="PresetGrid" ColumnSpacing="6" Visibility="Collapsed" />
 
+        <!-- BassBoostRow.swift: Off / Deep / Punchy + Bass Boost Light for models with BASS_BOOST_SUPPORT. -->
+        <Border x:Name="BassBoostRow" Style="{StaticResource PillStyle}" CornerRadius="16" Padding="12,8" Visibility="Collapsed">
+            <StackPanel Spacing="8">
+                <Grid ColumnSpacing="10">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="*" />
+                    </Grid.ColumnDefinitions>
+                    <StackPanel Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
+                        <FontIcon Glyph="&#xE7F5;" FontSize="14" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                        <TextBlock Text="Bass Boost" FontSize="12" FontWeight="Medium"
+                                   Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                    </StackPanel>
+                    <StackPanel x:Name="BassBoostButtons" Grid.Column="1" Orientation="Horizontal" Spacing="4"
+                                HorizontalAlignment="Right" />
+                </Grid>
+                <Border Height="1" Background="{ThemeResource DividerStrokeColorDefaultBrush}" />
+                <Grid ColumnSpacing="8">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+                    <StackPanel Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
+                        <FontIcon x:Name="BassBoostLightIcon" Glyph="&#xEA80;" FontSize="14"
+                                  Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                        <TextBlock Text="Bass Boost Light" FontSize="12" FontWeight="Medium"
+                                   Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                    </StackPanel>
+                    <ToggleSwitch x:Name="BassBoostLightSwitch" Grid.Column="1" MinWidth="0" Padding="0"
+                                  OnContent="" OffContent="" Toggled="BassBoostLight_Toggled" />
+                </Grid>
+            </StackPanel>
+        </Border>
+
         <!-- EqualizerView.swift: only for Custom (or models without presets). -->
         <Border x:Name="EqualizerCard" Style="{StaticResource CardStyle}" Visibility="Collapsed">
             <StackPanel Spacing="10">
