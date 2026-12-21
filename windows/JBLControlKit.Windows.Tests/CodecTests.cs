@@ -161,6 +161,72 @@ public class CodecTests
         Assert.Equal(new Incoming[] { new Incoming.P4(big) }, d.Feed(packets[2]));
     }
 
+    [Fact]
+    public void Boombox4NotificationEqAndInfoParse()
+    {
+        var model = Catalog.Model(0x214E)!;
+        var codec = new EQCodec(model);
+        var d = new MessageDecoder();
+        var eqPacket = Bytes("""
+            00 DD 03 00 01 00 74 00 00 00 02 0E 6E 00 80 01 07 00 00 00 00 00 00 BB 80 00 00 00 00 00 00 00 00
+            00 42 FA 00 00 00 00 00 00 3F 34 FD F4 01 43 7A 00 00 00 00 00 00 40 00 00 00 01 43 FA 00 00 00 00
+            00 00 40 00 00 00 01 44 7A 00 00 00 00 00 00 40 00 00 00 01 44 FA 00 00 00 00 00 00 40 00 00 00 01
+            45 7A 00 00 00 00 00 00 40 00 00 00 02 45 FA 00 00 00 00 00 00 3F 34 FD F4
+            """);
+        var incomingEq = d.Feed(eqPacket).First();
+        Assert.Equal(new EQSnapshot(0x06, null), codec.Parse(incomingEq));
+
+        var infoPacket = Bytes("""
+            00 DD 01 00 01 00 2A 00 00 00 04 00 02 00 4E 21 05 00 01 00 00
+            06 00 0D 00 4A 42 4C 20 42 6F 6F 6D 62 6F 78 20 34
+            0C 00 03 00 1A 20 0A 0D 00 01 00 E4
+            """);
+        var incomingInfo = Assert.IsType<Incoming.P4>(d.Feed(infoPacket).First());
+        Assert.Equal(new InfoToken[]
+        {
+            new InfoToken.Name("JBL Boombox 4"),
+            new InfoToken.ProductId(0x214E),
+            new InfoToken.Color(0x00),
+            new InfoToken.Battery(100, true),
+            new InfoToken.Firmware("26.32.10"),
+        }, P4Info.Parse(incomingInfo.Value));
+
+        Assert.True(model.HasBassBoost);
+        Assert.False(Flip7.HasBassBoost);
+        foreach (var (hex, expected) in new[]
+        {
+            ("00 DD 03 00 01 00 07 00 00 00 09 20 01 00 81", BassBoostMode.Deep),
+            ("00 DD 03 00 01 00 07 00 00 00 09 20 01 00 82", BassBoostMode.Punchy),
+            ("00 DD 03 00 01 00 07 00 00 00 09 20 01 00 01", BassBoostMode.Off),
+        })
+        {
+            var msg = Assert.IsType<Incoming.P4>(d.Feed(Bytes(hex)).First());
+            Assert.Equal(expected, P4BassBoost.Parse(msg.Value));
+        }
+        Assert.Equal(new[] { Bytes("00 DD 01 00 01 00 02 00 09 20") }, P4BassBoost.ReadRequest.Packets);
+        Assert.Equal(new[] { Bytes("00 DD 02 00 01 00 05 00 09 20 01 00 81") }, P4BassBoost.SetRequest(BassBoostMode.Deep).Packets);
+        Assert.Equal(new[] { Bytes("00 DD 02 00 01 00 05 00 09 20 01 00 82") }, P4BassBoost.SetRequest(BassBoostMode.Punchy).Packets);
+        Assert.Equal(new[] { Bytes("00 DD 02 00 01 00 05 00 09 20 01 00 01") }, P4BassBoost.SetRequest(BassBoostMode.Off).Packets);
+    }
+
+    [Fact]
+    public void Boombox4BassBoostLightParsesAndEncodes()
+    {
+        var d = new MessageDecoder();
+        foreach (var (hex, expected) in new[]
+        {
+            ("00 DD 03 00 01 00 07 00 00 00 45 0D 01 00 01", true),
+            ("00 DD 03 00 01 00 07 00 00 00 45 0D 01 00 00", false),
+        })
+        {
+            var msg = Assert.IsType<Incoming.P4>(d.Feed(Bytes(hex)).First());
+            Assert.Equal(expected, P4BassBoostLight.Parse(msg.Value));
+        }
+        Assert.Equal(new[] { Bytes("00 DD 01 00 01 00 02 00 45 0D") }, P4BassBoostLight.ReadRequest.Packets);
+        Assert.Equal(new[] { Bytes("00 DD 02 00 01 00 05 00 45 0D 01 00 01") }, P4BassBoostLight.SetRequest(true).Packets);
+        Assert.Equal(new[] { Bytes("00 DD 02 00 01 00 05 00 45 0D 01 00 00") }, P4BassBoostLight.SetRequest(false).Packets);
+    }
+
     // MARK: Speaker identity
 
     [Fact]

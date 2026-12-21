@@ -71,24 +71,36 @@ public sealed class P4Message : IEquatable<P4Message>
         return new P4Message(CommandGet, payload.ToArray());
     }
 
-    /// <summary><c>feature → value</c> pairs of a GET reply or notification.</summary>
+    /// <summary>
+    /// <c>feature → value</c> pairs of a GET reply or notification.
+    /// Real Protocol 4 replies/notifications (<c>0x0001</c>, <c>0x0003</c>) carry a 2-byte <c>00 00</c> status prefix before the TLV list.
+    /// </summary>
     public Dictionary<ushort, byte[]> Features
     {
         get
         {
-            var outDict = new Dictionary<ushort, byte[]>();
-            int o = 0;
-            var p = Payload;
-            while (o + 4 <= p.Length)
-            {
-                ushort feature = (ushort)(p[o] | (p[o + 1] << 8));
-                int length = p[o + 2] | (p[o + 3] << 8);
-                if (o + 4 + length > p.Length) break;
-                outDict[feature] = p[(o + 4)..(o + 4 + length)];
-                o += 4 + length;
-            }
-            return outDict;
+            bool hasStatusPrefix = Command == CommandNotification || (Payload.Length >= 2 && Payload[0] == 0x00 && Payload[1] == 0x00);
+            if (hasStatusPrefix && TryParseFeatures(2) is { } prefixed) return prefixed;
+            if (TryParseFeatures(0) is { } direct) return direct;
+            if (Payload.Length >= 2 && Payload[0] == 0x00 && Payload[1] == 0x00 && TryParseFeatures(2) is { } fallback) return fallback;
+            return new Dictionary<ushort, byte[]>();
         }
+    }
+
+    private Dictionary<ushort, byte[]>? TryParseFeatures(int start)
+    {
+        if (start > Payload.Length) return null;
+        var outDict = new Dictionary<ushort, byte[]>();
+        int o = start;
+        while (o + 4 <= Payload.Length)
+        {
+            ushort feature = (ushort)(Payload[o] | (Payload[o + 1] << 8));
+            int length = Payload[o + 2] | (Payload[o + 3] << 8);
+            if (o + 4 + length > Payload.Length) return null;
+            outDict[feature] = Payload[(o + 4)..(o + 4 + length)];
+            o += 4 + length;
+        }
+        return o == Payload.Length ? outDict : null;
     }
 
     private static byte[] Le16(ushort v) => new[] { (byte)(v & 0xFF), (byte)(v >> 8) };
@@ -103,6 +115,88 @@ public sealed class P4Message : IEquatable<P4Message>
         foreach (var b in Payload) h.Add(b);
         return h.ToHashCode();
     }
+}
+
+/// <summary>Protocol 4 device-info features (<c>0x0001</c> GET / <c>0x0003</c> notification), confirmed on JBL Boombox 4 (<c>0x214E</c>).</summary>
+public static class P4Info
+{
+    public const ushort ProductId = 0x0004;
+    public const ushort Color = 0x0005;
+    public const ushort Name = 0x0006;
+    public const ushort Firmware = 0x000C;
+    public const ushort Battery = 0x000D;
+
+    public static P4Message ReadRequest => P4Message.Get(new[] { ProductId, Color, Name, Firmware, Battery });
+
+    public static List<InfoToken> Parse(P4Message message)
+    {
+        var f = message.Features;
+        var tokens = new List<InfoToken>();
+        if (f.TryGetValue(Name, out var nameBytes) && nameBytes.Length > 0)
+            tokens.Add(new InfoToken.Name(System.Text.Encoding.UTF8.GetString(nameBytes)));
+        if (f.TryGetValue(ProductId, out var pidBytes) && pidBytes.Length >= 2)
+            tokens.Add(new InfoToken.ProductId((ushort)(pidBytes[0] | (pidBytes[1] << 8))));
+        if (f.TryGetValue(Color, out var colorBytes) && colorBytes.Length > 0)
+            tokens.Add(new InfoToken.Color(colorBytes[0]));
+        if (f.TryGetValue(Battery, out var batteryBytes) && batteryBytes.Length > 0)
+            tokens.Add(new InfoToken.Battery(batteryBytes[0] & 0x7F, (batteryBytes[0] & 0x80) != 0));
+        if (f.TryGetValue(Firmware, out var fwBytes) && fwBytes.Length > 0)
+            tokens.Add(new InfoToken.Firmware(FirmwareVersion.Format(fwBytes)));
+        return tokens;
+    }
+}
+
+/// <summary>Bass Boost modes on Protocol 4 speakers with <c>BASS_BOOST_SUPPORT</c> (confirmed on JBL Boombox 4, feature <c>0x2009</c>).</summary>
+public enum BassBoostMode : byte
+{
+    Off = 0x01,
+    Deep = 0x81,
+    Punchy = 0x82,
+}
+
+public static class BassBoostModeExtensions
+{
+    public static string Label(this BassBoostMode mode) => mode switch
+    {
+        BassBoostMode.Off => "Off",
+        BassBoostMode.Deep => "Deep",
+        BassBoostMode.Punchy => "Punchy",
+        _ => "Off",
+    };
+
+    public static BassBoostMode Decode(byte value) =>
+        (value & 0x80) == 0 ? BassBoostMode.Off : value == 0x82 ? BassBoostMode.Punchy : BassBoostMode.Deep;
+}
+
+/// <summary>Protocol 4 Bass Boost control (<c>0x2009</c>), confirmed on JBL Boombox 4 (<c>0x214E</c>).</summary>
+public static class P4BassBoost
+{
+    public const ushort FeatureId = 0x2009;
+
+    public static P4Message ReadRequest => P4Message.Get(new[] { FeatureId });
+
+    public static P4Message SetRequest(BassBoostMode mode) => P4Message.Set(new[] { (FeatureId, new[] { (byte)mode }) });
+
+    public static BassBoostMode? Parse(P4Message message) =>
+        message.Features.TryGetValue(FeatureId, out var bytes) && bytes.Length > 0
+            ? BassBoostModeExtensions.Decode(bytes[0])
+            : null;
+}
+
+/// <summary>Protocol 4 Bass Boost Light (horn/logo LED) control (<c>0x0D45</c>), from JBL One (<c>V5BassBoostLight</c>).</summary>
+public static class P4BassBoostLight
+{
+    public const ushort FeatureId = 0x0D45;
+
+    public static P4Message ReadRequest => P4Message.Get(new[] { FeatureId });
+
+    public static P4Message SetRequest(bool enabled) =>
+        P4Message.Set(new[] { (FeatureId, new[] { enabled ? (byte)0x01 : (byte)0x00 }) });
+
+    public static bool? Parse(P4Message message) =>
+        message.Features.TryGetValue(FeatureId, out var bytes) && bytes.Length > 0
+            ? bytes[0] != 0x00
+            : null;
 }
 
 /// <summary>Anything the speaker sends on the notify characteristic.</summary>

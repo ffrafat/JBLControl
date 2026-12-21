@@ -171,10 +171,11 @@ public sealed class SpeakerModel
     public FormFactor FormFactor { get; }
     public EQPreset[] Presets { get; }
     public Dictionary<byte, SpeakerColor> Colors { get; }
+    public bool HasBassBoost { get; }
     public ushort Id => ProductId;
 
     public SpeakerModel(ushort productId, string name, ProtocolFamily family, SupportLevel support,
-        FormFactor formFactor, EQPreset[] presets, Dictionary<byte, SpeakerColor> colors)
+        FormFactor formFactor, EQPreset[] presets, Dictionary<byte, SpeakerColor> colors, bool hasBassBoost = false)
     {
         ProductId = productId;
         Name = name;
@@ -183,6 +184,7 @@ public sealed class SpeakerModel
         FormFactor = formFactor;
         Presets = presets;
         Colors = colors;
+        HasBassBoost = hasBassBoost;
     }
 
     public SpeakerColor Color(byte? code)

@@ -23,6 +23,8 @@ public sealed partial class SpeakerPanel : UserControl
     private SpeakerModel? presetsBuiltFor;
     private (SpeakerModel? Model, byte? Color)? artworkBuiltFor;
     private readonly List<(ToggleButton Button, EQPreset Preset)> presetButtons = new();
+    private readonly List<(ToggleButton Button, BassBoostMode Mode)> bassBoostButtons = new();
+    private bool settingLightSwitch;
     private string chipsBuiltFor = "";
 
     private readonly SpeakerVolume volume = new();
@@ -110,6 +112,7 @@ public sealed partial class SpeakerPanel : UserControl
         var presets = model?.PickerPresets ?? new List<EQPreset>();
         PresetGrid.Visibility = Vis(connected && hasEq && presets.Count > 1);
         if (connected && hasEq) RenderPresets(model!, presets, enabled: ready && speaker.CanEditEq);
+        RenderBassBoost(connected, model);
         LockedNotice.Visibility = Vis(connected && hasEq && speaker.CanWrite && speaker.EqLocked);
 
         // Presets are fixed tunings; the equalizer only appears for Custom (or models without presets).
@@ -335,6 +338,53 @@ public sealed partial class SpeakerPanel : UserControl
             button.IsChecked = active is not null && active.Category == preset.Category;
             button.IsEnabled = enabled;
         }
+    }
+
+    private void RenderBassBoost(bool connected, SpeakerModel? model)
+    {
+        bool show = connected && model?.HasBassBoost == true;
+        BassBoostRow.Visibility = Vis(show);
+        if (!show) return;
+        if (bassBoostButtons.Count == 0)
+        {
+            foreach (var mode in new[] { BassBoostMode.Off, BassBoostMode.Deep, BassBoostMode.Punchy })
+            {
+                var button = new ToggleButton
+                {
+                    Content = new TextBlock { Text = mode.Label(), FontSize = 11.5 },
+                    CornerRadius = new CornerRadius(12),
+                    Padding = new Thickness(10, 4, 10, 4),
+                    MinWidth = 0,
+                    MinHeight = 0,
+                };
+                button.Click += (_, _) => speaker.SetBassBoost(mode);
+                BassBoostButtons.Children.Add(button);
+                bassBoostButtons.Add((button, mode));
+            }
+        }
+        foreach (var (button, mode) in bassBoostButtons)
+        {
+            button.IsChecked = speaker.BassBoost == mode;
+            button.IsEnabled = speaker.CanWrite;
+        }
+        bool lightOn = speaker.BassBoostLight ?? true;
+        BassBoostLightIcon.Opacity = lightOn ? 1.0 : 0.5;
+        settingLightSwitch = true;
+        try
+        {
+            BassBoostLightSwitch.IsOn = lightOn;
+            BassBoostLightSwitch.IsEnabled = speaker.CanWrite && speaker.BassBoostLight is not null;
+        }
+        finally
+        {
+            settingLightSwitch = false;
+        }
+    }
+
+    private void BassBoostLight_Toggled(object sender, RoutedEventArgs e)
+    {
+        if (settingLightSwitch || speaker is null) return;
+        speaker.SetBassBoostLight(BassBoostLightSwitch.IsOn);
     }
 
     private void Reset_Click(object sender, RoutedEventArgs e) => speaker.ResetCustom();

@@ -90,6 +90,7 @@ public sealed class SymbolIcon : Control
         ["window"] = S("M2 3 H14 V13 H2 Z M2 6 H14"),
         ["warning"] = S("M8 2 L14.5 13.5 H1.5 Z M8 6.5 V9.5", "M7.25 11.3 A0.75 0.75 0 1 0 8.75 11.3 A0.75 0.75 0 1 0 7.25 11.3 Z"),
         ["battery-bolt"] = S(null, "M9 1 L3.5 8.5 H7.2 L6.5 15 L12.5 7 H8.6 Z"),
+        ["lightbulb"] = S("M5.5 10.2 C4.2 9.2 3.5 7.7 3.5 6 A4.5 4.5 0 1 1 12.5 6 C12.5 7.7 11.8 9.2 10.5 10.2 V11.5 H5.5 Z M6 13.8 H10"),
         ["dot"] = S(null, "M4 8 A4 4 0 1 0 12 8 A4 4 0 1 0 4 8 Z"),
     };
 
