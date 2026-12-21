@@ -72,6 +72,14 @@ let flip7 = Catalog.model(0x2107)!
     #expect(JBL.productID(fromManufacturerData: bytes("4C 00 07 21")) == nil)
 }
 
+// Go 4 (issues 4 and 22): token 4D is ASCII "0741", while AA 42 gives the same version in binary.
+@Test func asciiFirmwareFormatsLikeBinary() {
+    #expect(FirmwareVersion.format([0x30, 0x37, 0x34, 0x31]) == "0.7.4.1")
+    #expect(FirmwareVersion.format([0x00, 0x07, 0x04, 0x01]) == "0.7.4.1")
+    #expect(FirmwareVersion.format([0x00, 0x07, 0x02, 0x00]) == "0.7.2.0")
+    #expect(FirmwareVersion.format([]) == "")
+}
+
 // FDDF service data from user reports (issues 6, 13, 20, 23): these models send no manufacturer data.
 @Test func fddfServiceDataYieldsProductID() {
     #expect(JBL.productID(fromServiceData: bytes("68 21 C0 D7 05 CA 58 73 6A 19 80 90 C0 40 00 00")) == 0x2168) // Go 5

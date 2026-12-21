@@ -170,8 +170,12 @@ public enum InfoToken: Equatable, Sendable {
 }
 
 public enum FirmwareVersion {
-    /// `00 07 02 00` → "0.7.2.0"
+    /// `00 07 02 00` → "0.7.2.0". The Go 4 sends its info-token firmware as ASCII digits:
+    /// `30 37 34 31` ("0741") → "0.7.4.1", the same version its `AA 42` reply gives in binary.
     public static func format(_ bytes: [UInt8]) -> String {
-        bytes.map(String.init).joined(separator: ".")
+        if !bytes.isEmpty, bytes.allSatisfy({ (0x30...0x39).contains($0) }) {
+            return bytes.map { String(UnicodeScalar($0)) }.joined(separator: ".")
+        }
+        return bytes.map(String.init).joined(separator: ".")
     }
 }

@@ -88,6 +88,16 @@ public class ProtocolTests
         Assert.Null(Jbl.ProductId(Bytes("4C 00 07 21")));
     }
 
+    // Go 4 (issues 4 and 22): token 4D is ASCII "0741", while AA 42 gives the same version in binary.
+    [Fact]
+    public void AsciiFirmwareFormatsLikeBinary()
+    {
+        Assert.Equal("0.7.4.1", FirmwareVersion.Format(Bytes("30 37 34 31")));
+        Assert.Equal("0.7.4.1", FirmwareVersion.Format(Bytes("00 07 04 01")));
+        Assert.Equal("0.7.2.0", FirmwareVersion.Format(Bytes("00 07 02 00")));
+        Assert.Equal("", FirmwareVersion.Format(Array.Empty<byte>()));
+    }
+
     // FDDF service data from user reports (issues 6, 13, 20, 23): these models send no manufacturer data.
     [Fact]
     public void FddfServiceDataYieldsProductId()

@@ -241,6 +241,10 @@ public abstract record InfoToken
 
 public static class FirmwareVersion
 {
-    /// <summary><c>00 07 02 00</c> → "0.7.2.0"</summary>
-    public static string Format(byte[] bytes) => string.Join(".", bytes);
+    /// <summary><c>00 07 02 00</c> → "0.7.2.0". The Go 4 sends its info-token firmware as ASCII digits:
+    /// <c>30 37 34 31</c> ("0741") → "0.7.4.1", the same version its <c>AA 42</c> reply gives in binary.</summary>
+    public static string Format(byte[] bytes) =>
+        bytes.Length > 0 && bytes.All(b => b is >= 0x30 and <= 0x39)
+            ? string.Join(".", bytes.Select(b => (char)b))
+            : string.Join(".", bytes);
 }
