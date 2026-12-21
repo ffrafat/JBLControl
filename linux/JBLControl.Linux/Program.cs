@@ -32,8 +32,23 @@ public static class Program
     public static AppBuilder BuildAvaloniaApp() => AppBuilder.Configure<App>()
         .UsePlatformDetect()
         .WithInterFont()
-        .With(new X11PlatformOptions { WmClass = AppInfo.Id })
+        .With(new X11PlatformOptions { WmClass = AppInfo.Id, RenderingMode = RenderingModes() })
         .LogToTrace();
+
+    /// <summary>
+    /// How Avalonia draws. Software (Skia on the CPU) by default: this interface is light, and OpenGL through GLX
+    /// can start without an error yet show an empty, see-through window (virtual GPUs such as UTM's and some
+    /// driver setups), which a fallback can't detect. JBLCONTROL_RENDERING=glx|egl|software (comma-separated,
+    /// tried in order) overrides it.
+    /// </summary>
+    private static X11RenderingMode[] RenderingModes()
+    {
+        var setting = Environment.GetEnvironmentVariable("JBLCONTROL_RENDERING");
+        if (string.IsNullOrWhiteSpace(setting)) return new[] { X11RenderingMode.Software };
+        return setting.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+            .Select(m => m.ToLowerInvariant() switch { "glx" => X11RenderingMode.Glx, "egl" => X11RenderingMode.Egl, _ => X11RenderingMode.Software })
+            .ToArray();
+    }
 
     /// <returns>True when another copy is running and got the message.</returns>
     private static bool TellRunningInstance(string message)

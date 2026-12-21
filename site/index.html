@@ -138,7 +138,7 @@
   .f-eq { grid-column: span 4; grid-row: span 2; grid-template-columns: 1fr 1fr; gap: 24px; align-items: center; }
   .f-eq .copy { display: grid; gap: 12px; }
   .f-eq ul { margin: 6px 0 0; padding: 0; list-style: none; display: grid; gap: 8px; font-size: 15px; }
-  .f-eq li { display: grid; grid-template-columns: 74px 1fr; gap: 12px; color: var(--muted); }
+  .f-eq li { display: grid; grid-template-columns: 104px 1fr; gap: 12px; color: var(--muted); }
   .f-eq li b { color: var(--ink); font-weight: 600; font-family: var(--mono); font-size: 13px; white-space: nowrap; }
   .f-eq .bands { display: flex; align-items: end; gap: 10px; height: 180px; padding: 18px; border-radius: 16px; background: var(--graphite); }
   .f-eq .bands div { flex: 1; border-radius: 6px 6px 3px 3px; background: linear-gradient(var(--sunset-a), var(--sunset-b)); position: relative; }
@@ -233,6 +233,7 @@
   /* Download counts, filled in from GitHub's release data. */
   .btn .count { font-weight: 500; font-size: 13px; opacity: .75; padding-left: 10px; border-left: 1px solid currentColor; }
   .btn .count:empty, [data-count]:empty { display: none; }
+  .btn .ver { font-family: var(--mono); font-weight: 500; font-size: 12px; opacity: .7; }
   .band { border-radius: 32px; padding: 56px 40px; text-align: center; display: grid; gap: 20px; justify-items: center; color: #fff;
           background: linear-gradient(120deg, var(--sunset-a), var(--sunset-b)); }
   .band h2 { color: #fff; }
@@ -646,7 +647,15 @@
       if (key && urls[key]) a.href = urls[key];
     });
     document.getElementById("all-downloads").href = release.html_url;
-    document.getElementById("version").textContent = `Version ${release.tag_name.replace(/^v/, "")}`;
+    // The version on every download button, before its count, so people see what they're getting.
+    const version = release.tag_name.replace(/^v/, "");
+    document.querySelectorAll("a[data-asset]").forEach((a) => {
+      const ver = document.createElement("span");
+      ver.className = "ver";
+      ver.textContent = version;
+      a.insertBefore(ver, a.querySelector(".count"));
+    });
+    document.getElementById("version").textContent = `Version ${version}`;
   })();
 </script>
 </body>
