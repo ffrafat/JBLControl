@@ -92,7 +92,7 @@ public sealed class SpeakerManager : ObservableObject, IAsyncDisposable
                 Reconnect();
                 return;
             }
-            Enqueue(new List<byte[]> { Frame.RequestInfo.Encoded });
+            Enqueue(InfoRequests());
             RequestEqIfUnknown();
         });
         pruneTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(4) };
@@ -301,10 +301,13 @@ public sealed class SpeakerManager : ObservableObject, IAsyncDisposable
         if (!browsing && Status == SpeakerStatus.Connected) StopScan();
     }
 
+    private List<byte[]> InfoRequests() =>
+        Model?.Family.UsesProtocol4() == true ? P4Info.ReadRequest.Packets : new List<byte[]> { Frame.RequestInfo.Encoded };
+
     public void Refresh()
     {
         if (Status != SpeakerStatus.Connected) return;
-        var requests = new List<byte[]> { Frame.RequestInfo.Encoded };
+        var requests = InfoRequests();
         if (Codec is { } codec) requests.AddRange(codec.ReadRequests());
         Enqueue(requests);
     }
@@ -755,12 +758,17 @@ public sealed class SpeakerManager : ObservableObject, IAsyncDisposable
             linkUp = true;
             if (!browsing) StopScan();
             var advertised = discovered.FirstOrDefault(s => s.Address == address);
+            if (Name is null && advertised?.Name is { Length: > 0 } advName) Name = advName;
             Remember(advertised?.Name, advertised?.ProductId ?? ProductId, address);
             DescribeGatt(path);
             decoder = new MessageDecoder();
             lastReceived = DateTimeOffset.Now;
             Status = SpeakerStatus.Connected;
-            var requests = new List<byte[]> { Frame.RequestInfo.Encoded, Frame.RequestVersion.Encoded };
+            var requests = Model is null
+                ? new List<byte[]> { Frame.RequestInfo.Encoded, Frame.RequestVersion.Encoded }.Concat(P4Info.ReadRequest.Packets).ToList()
+                : Model.Family.UsesProtocol4()
+                    ? InfoRequests()
+                    : new List<byte[]> { Frame.RequestInfo.Encoded, Frame.RequestVersion.Encoded };
             if (Codec is { } codec) requests.AddRange(codec.ReadRequests());
             Enqueue(requests);
             pollTimer.Start();
@@ -973,6 +981,10 @@ public sealed class SpeakerManager : ObservableObject, IAsyncDisposable
 
     private void Handle(Incoming message)
     {
+        if (message is Incoming.P4 { Value: var p4 })
+        {
+            foreach (var token in P4Info.Parse(p4)) ApplyInfoToken(token);
+        }
         if (Codec is { } codec && codec.Parse(message) is { } snapshot)
         {
             bool superseded = eqNext is not null;
@@ -993,17 +1005,7 @@ public sealed class SpeakerManager : ObservableObject, IAsyncDisposable
         switch ((Command)frame.CommandByte)
         {
             case Command.Info:
-                foreach (var token in InfoToken.ParseAll(frame.Payload))
-                {
-                    switch (token)
-                    {
-                        case InfoToken.Name n: Name = n.Value; break;
-                        case InfoToken.ProductId p: SetProductId(p.Value); break;
-                        case InfoToken.Color c: ColorCode = c.Value; break;
-                        case InfoToken.Battery bat: BatteryChanged(bat.Level, bat.Charging); break;
-                        case InfoToken.Firmware f: Firmware = f.Value; break;
-                    }
-                }
+                foreach (var token in InfoToken.ParseAll(frame.Payload)) ApplyInfoToken(token);
                 break;
             case Command.Version:
                 Firmware = FirmwareVersion.Format(frame.Payload);
@@ -1016,6 +1018,18 @@ public sealed class SpeakerManager : ObservableObject, IAsyncDisposable
                 Debug.WriteLine($"[ble] speaker rejected command 0x{rejected:X2}");
                 if (rejected == (byte)Command.SetAdvancedEq || rejected == 0x6E) EqWriteFinished();
                 break;
+        }
+    }
+
+    private void ApplyInfoToken(InfoToken token)
+    {
+        switch (token)
+        {
+            case InfoToken.Name n: Name = n.Value; break;
+            case InfoToken.ProductId p: SetProductId(p.Value); break;
+            case InfoToken.Color c: ColorCode = c.Value; break;
+            case InfoToken.Battery bat: BatteryChanged(bat.Level, bat.Charging); break;
+            case InfoToken.Firmware f: Firmware = f.Value; break;
         }
     }
 
@@ -1057,6 +1071,7 @@ public sealed class SpeakerManager : ObservableObject, IAsyncDisposable
             Frame.RequestInfo.Encoded, Frame.RequestVersion.Encoded, new Frame(0x61).Encoded,
             new Frame(0x6C, new byte[] { 0x00 }).Encoded, Frame.RequestEq.Encoded,
         };
+        requests.AddRange(P4Info.ReadRequest.Packets);
         requests.AddRange(P4Message.Set(new[] { (P4EQ.Query, new byte[] { 0xFF }) }).Packets);
         Enqueue(requests);
         await Task.Delay(TimeSpan.FromSeconds(3));

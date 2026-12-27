@@ -22,7 +22,7 @@ public struct EQCodec: Sendable {
     }
 
     /// Whether a write is answered with the new state (otherwise the app re-reads).
-    public var writeRepliesWithState: Bool { model.family == .legacyParametric }
+    public var writeRepliesWithState: Bool { model.family == .legacyParametric || model.family == .protocol4Quantized }
 
     // MARK: Requests
 
@@ -48,7 +48,10 @@ public struct EQCodec: Sendable {
         case .protocol4Parametric:
             guard let mapped = P4EQ.categoryMap[preset.category], preset.bands.count == 7 else { return [] }
             return P4Message.set([(P4EQ.parametric, P4EQ.parametricValue(category: mapped, bands: preset.bands))]).packets
-        case .legacySimple, .protocol4Quantized, .infoOnly:
+        case .protocol4Quantized:
+            guard let value = P4EQ.quantizedPresetValue(category: preset.category, bands: preset.bands) else { return [] }
+            return P4Message.set([(P4EQ.quantized, value)]).packets
+        case .legacySimple, .infoOnly:
             return []
         }
     }
@@ -108,7 +111,8 @@ public struct EQCodec: Sendable {
             return EQSnapshot(activeCategory: p[1], gains: gains)
 
         case (.protocol4Parametric, .p4(let m)), (.protocol4Quantized, .p4(let m)):
-            if let v = m.features[P4EQ.parametric], v.count >= 19 {
+            let features = m.features
+            if let v = features[P4EQ.parametric], v.count >= 19 {
                 let category = P4EQ.unmap(v[0])
                 let bands = (0..<Int(v[2])).compactMap { i -> Float? in
                     let o = 19 + i * 13
@@ -117,8 +121,12 @@ public struct EQCodec: Sendable {
                 let isCustom = category == model.customCategory
                 return EQSnapshot(activeCategory: isCustom ? model.customCategory : category, gains: isCustom ? bands : nil)
             }
-            if let v = m.features[P4EQ.quantized], v.count >= 8 {
-                return EQSnapshot(activeCategory: model.customCategory, gains: P4EQ.gains(fromQuantized: Array(v[1...7])))
+            if let v = features[P4EQ.quantizedState] ?? features[P4EQ.quantized], let rawCategory = v.first {
+                if rawCategory == 0xC1, v.count >= 8 {
+                    return EQSnapshot(activeCategory: model.customCategory, gains: P4EQ.gains(fromQuantized: Array(v[1...7])))
+                }
+                let category = P4EQ.unmap(rawCategory)
+                return EQSnapshot(activeCategory: category, gains: nil)
             }
             return nil
 
@@ -150,6 +158,9 @@ public struct EQCodec: Sendable {
 public enum P4EQ {
     public static let query: UInt16 = 0x0E01
     public static let parametric: UInt16 = 0x0E02
+    /// Read/notification feature for quantized Protocol 4 speakers (JBL Grip `0x2132`).
+    public static let quantizedState: UInt16 = 0x0E7E
+    /// Write feature for quantized Protocol 4 speakers (`category + [7 step indices if custom] + 7 × 20-byte Q29 biquads`).
     public static let quantized: UInt16 = 0x0E7F
 
     /// Legacy category → Protocol 4 category.
@@ -176,6 +187,13 @@ public enum P4EQ {
     static let firstBandSteps: [Float] = (0...12).map { 6 - 0.5 * Float($0) } + (1...12).map { -0.75 * Float($0) }
     static let otherBandSteps: [Float] = (0...24).map { 6 - 0.5 * Float($0) }
 
+    /// Quantized preset write (`0x0E7F`): `p4Category | 7 × 20-byte Q29 biquads` (141 bytes).
+    public static func quantizedPresetValue(category: UInt8, bands: [EQBand]) -> [UInt8]? {
+        guard let mapped = categoryMap[category], bands.count == 7 else { return nil }
+        return [mapped] + biquadBytes(for: bands)
+    }
+
+    /// Quantized custom write (`0x0E7F`): `0xC1 | 7 step indices | 7 × 20-byte Q29 biquads` (148 bytes).
     public static func quantizedValue(_ gains: [Float]) -> [UInt8]? {
         guard gains.count == 7 else { return nil }
         var v: [UInt8] = [0xC1]
@@ -184,7 +202,33 @@ public enum P4EQ {
             guard let index = table.firstIndex(where: { abs($0 - g) < 0.001 }) else { return nil }
             v.append(UInt8(index))
         }
-        return v
+        let bands = zip(EQLayouts.parametricShape, gains).map { band, gain in
+            var b = band
+            b.gain = gain
+            return b
+        }
+        return v + biquadBytes(for: bands)
+    }
+
+    /// Encodes biquad bands as little-endian Q29 fixed-point `(b0/a0, b1/a0, b2/a0, -a1/a0, -a2/a0)` at 48 kHz.
+    public static func biquadBytes(for bands: [EQBand], sampleRate: Double = 48000) -> [UInt8] {
+        let scale = Double(1 << 29)
+        var out: [UInt8] = []
+        out.reserveCapacity(bands.count * 20)
+        for band in bands {
+            let (b0, b1, b2, a0, a1, a2) = EQResponse.biquadCoefficients(band: band, fs: sampleRate)
+            for coeff in [b0 / a0, b1 / a0, b2 / a0, -a1 / a0, -a2 / a0] {
+                let q29 = Int32((coeff * scale).rounded())
+                let bits = UInt32(bitPattern: q29)
+                out += [
+                    UInt8(bits & 0xFF),
+                    UInt8((bits >> 8) & 0xFF),
+                    UInt8((bits >> 16) & 0xFF),
+                    UInt8((bits >> 24) & 0xFF),
+                ]
+            }
+        }
+        return out
     }
 
     static func gains(fromQuantized indices: [UInt8]) -> [Float] {
