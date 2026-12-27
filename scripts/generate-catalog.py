@@ -20,13 +20,13 @@ FAMILY_EQ = {
     "legacyLevels": "Band levels + presets",
     "legacySimple": "Bass / mid / treble",
     "protocol4Parametric": "7-band parametric + presets (Protocol 4)",
-    "protocol4Quantized": "7-band custom (Protocol 4)",
+    "protocol4Quantized": "7-band custom + presets (Protocol 4)",
     "infoOnly": "None (battery and info only)",
 }
 SUPPORT_LABEL = {"verified": "✅ Verified", "beta": "🟠 Beta", "experimental": "🟣 Experimental", "unsupported": "⛔ Unsupported"}
 
 # Models whose wire format has been confirmed byte for byte on real hardware.
-VERIFIED = {"2107", "20e3", "2040"}  # Flip 7 (this project), Charge 6 (openjbl), Charge 5 (issue #1)
+VERIFIED = {"2107", "20e3", "2040", "2132"}  # Flip 7, Charge 6, Charge 5, Grip (Protocol 4)
 # Protocol 4 models that take quantized 0E7F EQ instead of 0E02 parametric.
 QUANTIZED_P4 = {"2132", "2168", "2185", "218a"}
 
@@ -37,7 +37,7 @@ CATEGORIES = {
 }
 FILTERS = {"LOW_SHELF_FILTER": ".lowShelf", "PEAKING_EQ": ".peaking", "HIGH_SHELF_FILTER": ".highShelf",
            "LOW_PASS_FILTER": ".lowPass", "HIGH_PASS_FILTER": ".highPass"}
-WITH_PRESETS = {"legacyParametric", "legacyLevels", "protocol4Parametric"}
+WITH_PRESETS = {"legacyParametric", "legacyLevels", "protocol4Parametric", "protocol4Quantized"}
 
 # camelCase (Swift) -> PascalCase (C#) for the enum cases emitted into both generated catalogs.
 FAMILY_CS = {

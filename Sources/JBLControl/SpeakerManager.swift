@@ -144,9 +144,14 @@ final class SpeakerManager: NSObject {
         if !browsing, status == .connected { central.stopScan() }
     }
 
+    private func infoRequests() -> [Data] {
+        guard model?.family.usesProtocol4 == true else { return [Frame.requestInfo.encoded] }
+        return P4Info.readRequest.packets
+    }
+
     func refresh() {
         guard status == .connected else { return }
-        enqueue([Frame.requestInfo.encoded] + (codec?.readRequests() ?? []))
+        enqueue(infoRequests() + (codec?.readRequests() ?? []))
     }
 
     func select(_ preset: EQPreset) {
@@ -231,9 +236,14 @@ final class SpeakerManager: NSObject {
 
     private func startDiscovery() {
         guard central.state == .poweredOn else { return }
-        if autoConnect, let saved = UserDefaults.standard.string(forKey: Saved.identifier).flatMap(UUID.init),
-           let known = central.retrievePeripherals(withIdentifiers: [saved]).first {
-            connect(known)
+        if autoConnect {
+            let saved = UserDefaults.standard.string(forKey: Saved.identifier).flatMap(UUID.init)
+            let connected = central.retrieveConnectedPeripherals(withServices: [service])
+            if let known = saved.flatMap({ id in connected.first { $0.identifier == id } })
+                ?? connected.first
+                ?? saved.flatMap({ central.retrievePeripherals(withIdentifiers: [$0]).first }) {
+                connect(known)
+            }
         }
         status = peripheral == nil ? .searching : .connecting
         scan()
@@ -280,8 +290,12 @@ final class SpeakerManager: NSObject {
             self.note("connect stalled after 10 s; rescanning")
             self.central.cancelPeripheralConnection(p)
             self.peripheral = nil
-            self.status = .searching
-            self.scan()
+            if let connected = self.central.retrieveConnectedPeripherals(withServices: [self.service]).first(where: { $0.identifier != p.identifier }) {
+                self.connect(connected)
+            } else {
+                self.status = .searching
+                self.scan()
+            }
         }
     }
 
@@ -364,7 +378,8 @@ final class SpeakerManager: NSObject {
         pollTask = Task { [weak self] in
             while !Task.isCancelled {
                 try? await Task.sleep(for: .seconds(60))
-                self?.enqueue([Frame.requestInfo.encoded])
+                guard let self else { return }
+                self.enqueue(self.infoRequests())
             }
         }
     }
@@ -372,6 +387,9 @@ final class SpeakerManager: NSObject {
     // MARK: Incoming
 
     private func handle(_ message: Incoming) {
+        if case .p4(let p4) = message {
+            for token in P4Info.parse(p4) { applyInfoToken(token) }
+        }
         if let codec, let snapshot = codec.parse(message) {
             let superseded = eqNext != nil
             if eqInFlight { eqWriteFinished() }
@@ -385,16 +403,7 @@ final class SpeakerManager: NSObject {
         guard case .legacy(let frame) = message else { return }
         switch Command(rawValue: frame.command) {
         case .info:
-            for token in InfoToken.parseAll(frame.payload) {
-                switch token {
-                case .name(let n): name = n
-                case .productID(let pid): setProductID(pid)
-                case .color(let c): colorCode = c
-                case .battery(let level, let charging): batteryChanged(level, charging: charging)
-                case .firmware(let f): firmware = f
-                default: break
-                }
-            }
+            for token in InfoToken.parseAll(frame.payload) { applyInfoToken(token) }
         case .version:
             firmware = FirmwareVersion.format(frame.payload)
         case .notifyEQChange:
@@ -404,6 +413,17 @@ final class SpeakerManager: NSObject {
             if [Command.setAdvancedEQ.rawValue, 0x6E].contains(frame.payload.first) { eqWriteFinished() }
         default:
             break
+        }
+    }
+
+    private func applyInfoToken(_ token: InfoToken) {
+        switch token {
+        case .name(let n): name = n
+        case .productID(let pid): setProductID(pid)
+        case .color(let c): colorCode = c
+        case .battery(let level, let charging): batteryChanged(level, charging: charging)
+        case .firmware(let f): firmware = f
+        default: break
         }
     }
 
@@ -430,10 +450,14 @@ final class SpeakerManager: NSObject {
 
     private func setProductID(_ pid: UInt16) {
         guard productID != pid else { return }
+        let wasUnknown = productID == nil
         productID = pid
         loadSavedEQs()
         if let model, customGains.count != model.customBands.count {
             customGains = Array(repeating: 0, count: model.customBands.count)
+        }
+        if wasUnknown, status == .connected, eq == nil, let codec {
+            enqueue(codec.readRequests())
         }
     }
 
@@ -462,7 +486,7 @@ final class SpeakerManager: NSObject {
         enqueue([
             Frame.requestInfo.encoded, Frame.requestVersion.encoded, Frame(0x61).encoded,
             Frame(0x6C, [0x00]).encoded, Frame.requestEQ.encoded,
-        ] + P4Message.set([(P4EQ.query, [0xFF])]).packets)
+        ] + P4Info.readRequest.packets + P4Message.set([(P4EQ.query, [0xFF])]).packets)
         try? await Task.sleep(for: .seconds(3))
     }
 
@@ -538,9 +562,11 @@ extension SpeakerManager: @preconcurrency CBCentralManagerDelegate {
         }
 
         // Auto-connect: the remembered speaker, or the first supported one when none is remembered.
-        if let pending = peripheral, pending.identifier != p.identifier,
-           let seen = lastSeen[pending.identifier], Date.now.timeIntervalSince(seen) < 5 {
-            return  // still trying an address that's on air; don't flip-flop between aliases
+        if let pending = peripheral, pending.identifier != p.identifier {
+            if pending.state == .connected { return }
+            if let seen = lastSeen[pending.identifier], Date.now.timeIntervalSince(seen) < 5 {
+                return  // still trying an address that's on air; don't flip-flop between aliases
+            }
         }
         guard autoConnect, status != .connected, peripheral?.identifier != p.identifier,
               let model = speaker.model, model.support != .unsupported else { return }
@@ -559,7 +585,8 @@ extension SpeakerManager: @preconcurrency CBCentralManagerDelegate {
         if !browsing { central.stopScan() }
         connectWatchdog?.cancel()
         let advertised = discovered.first { $0.id == p.identifier }
-        remember(name: advertised?.name, productID: advertised?.productID ?? productID, id: p.identifier)
+        if name == nil { name = advertised?.name ?? p.name }
+        remember(name: advertised?.name ?? p.name, productID: advertised?.productID ?? productID, id: p.identifier)
         gattSummary = []
         p.discoverServices(nil)
     }
@@ -614,7 +641,10 @@ extension SpeakerManager: @preconcurrency CBPeripheralDelegate {
         log.info("control channel ready")
         decoder = MessageDecoder()
         status = .connected
-        enqueue([Frame.requestInfo.encoded, Frame.requestVersion.encoded] + (codec?.readRequests() ?? []))
+        let initial = model == nil
+            ? [Frame.requestInfo.encoded, Frame.requestVersion.encoded] + P4Info.readRequest.packets
+            : infoRequests() + (model?.family.usesProtocol4 == true ? [] : [Frame.requestVersion.encoded])
+        enqueue(initial + (codec?.readRequests() ?? []))
         startPolling()
     }
 

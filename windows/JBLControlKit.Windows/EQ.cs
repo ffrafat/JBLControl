@@ -123,65 +123,45 @@ public static class EQResponse
     public static double Gain(double f, IEnumerable<EQBand> bands, double sampleRate = 48000) =>
         bands.Sum(b => BiquadGain(f, b, sampleRate));
 
-    public static double BiquadGain(double f, EQBand band, double fs)
+    public static (double B0, double B1, double B2, double A0, double A1, double A2) BiquadCoefficients(EQBand band, double fs = 48000)
     {
         double f0 = band.Frequency, q = band.Q, g = band.Gain;
         double a = Math.Pow(10, g / 40);
         double w0 = 2 * Math.PI * f0 / fs;
         double alpha = Math.Sin(w0) / (2 * q);
         double c = Math.Cos(w0);
-        double b0, b1, b2, a0, a1, a2;
         switch (band.Type)
         {
             case FilterType.Peaking:
-                b0 = 1 + alpha * a;
-                b1 = -2 * c;
-                b2 = 1 - alpha * a;
-                a0 = 1 + alpha / a;
-                a1 = -2 * c;
-                a2 = 1 - alpha / a;
-                break;
+                return (1 + alpha * a, -2 * c, 1 - alpha * a, 1 + alpha / a, -2 * c, 1 - alpha / a);
             case FilterType.LowShelf:
             {
                 double s = 2 * Math.Sqrt(a) * alpha;
-                b0 = a * ((a + 1) - (a - 1) * c + s);
-                b1 = 2 * a * ((a - 1) - (a + 1) * c);
-                b2 = a * ((a + 1) - (a - 1) * c - s);
-                a0 = (a + 1) + (a - 1) * c + s;
-                a1 = -2 * ((a - 1) + (a + 1) * c);
-                a2 = (a + 1) + (a - 1) * c - s;
-                break;
+                return (
+                    a * ((a + 1) - (a - 1) * c + s), 2 * a * ((a - 1) - (a + 1) * c), a * ((a + 1) - (a - 1) * c - s),
+                    (a + 1) + (a - 1) * c + s, -2 * ((a - 1) + (a + 1) * c), (a + 1) + (a - 1) * c - s
+                );
             }
             case FilterType.HighShelf:
             {
                 double s = 2 * Math.Sqrt(a) * alpha;
-                b0 = a * ((a + 1) + (a - 1) * c + s);
-                b1 = -2 * a * ((a - 1) + (a + 1) * c);
-                b2 = a * ((a + 1) + (a - 1) * c - s);
-                a0 = (a + 1) - (a - 1) * c + s;
-                a1 = 2 * ((a - 1) - (a + 1) * c);
-                a2 = (a + 1) - (a - 1) * c - s;
-                break;
+                return (
+                    a * ((a + 1) + (a - 1) * c + s), -2 * a * ((a - 1) + (a + 1) * c), a * ((a + 1) + (a - 1) * c - s),
+                    (a + 1) - (a - 1) * c + s, 2 * ((a - 1) - (a + 1) * c), (a + 1) - (a - 1) * c - s
+                );
             }
             case FilterType.LowPass:
-                b0 = (1 - c) / 2;
-                b1 = 1 - c;
-                b2 = (1 - c) / 2;
-                a0 = 1 + alpha;
-                a1 = -2 * c;
-                a2 = 1 - alpha;
-                break;
+                return ((1 - c) / 2, 1 - c, (1 - c) / 2, 1 + alpha, -2 * c, 1 - alpha);
             case FilterType.HighPass:
-                b0 = (1 + c) / 2;
-                b1 = -(1 + c);
-                b2 = (1 + c) / 2;
-                a0 = 1 + alpha;
-                a1 = -2 * c;
-                a2 = 1 - alpha;
-                break;
+                return ((1 + c) / 2, -(1 + c), (1 + c) / 2, 1 + alpha, -2 * c, 1 - alpha);
             default:
                 throw new ArgumentOutOfRangeException(nameof(band));
         }
+    }
+
+    public static double BiquadGain(double f, EQBand band, double fs)
+    {
+        var (b0, b1, b2, a0, a1, a2) = BiquadCoefficients(band, fs);
         double w = 2 * Math.PI * f / fs;
         // |H(e^jw)| via real/imag parts of numerator and denominator.
         double nr = b0 + b1 * Math.Cos(w) + b2 * Math.Cos(2 * w), ni = -(b1 * Math.Sin(w) + b2 * Math.Sin(2 * w));

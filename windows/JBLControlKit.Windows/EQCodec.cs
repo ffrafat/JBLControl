@@ -40,7 +40,7 @@ public sealed class EQCodec
     }
 
     /// <summary>Whether a write is answered with the new state (otherwise the app re-reads).</summary>
-    public bool WriteRepliesWithState => Model.Family == ProtocolFamily.LegacyParametric;
+    public bool WriteRepliesWithState => Model.Family == ProtocolFamily.LegacyParametric || Model.Family == ProtocolFamily.Protocol4Quantized;
 
     // MARK: Requests
 
@@ -66,7 +66,12 @@ public sealed class EQCodec
                 if (!P4EQ.CategoryMap.TryGetValue(preset.Category, out byte mapped) || preset.Bands.Length != 7)
                     return new List<byte[]>();
                 return P4Message.Set(new[] { (P4EQ.Parametric, P4EQ.ParametricValue(mapped, preset.Bands)) }).Packets;
-            default: // legacySimple, protocol4Quantized, infoOnly
+            case ProtocolFamily.Protocol4Quantized:
+            {
+                byte[]? value = P4EQ.QuantizedPresetValue(preset.Category, preset.Bands);
+                return value is null ? new List<byte[]>() : P4Message.Set(new[] { (P4EQ.Quantized, value) }).Packets;
+            }
+            default: // legacySimple, infoOnly
                 return new List<byte[]>();
         }
     }
@@ -154,7 +159,8 @@ public sealed class EQCodec
         if ((Model.Family == ProtocolFamily.Protocol4Parametric || Model.Family == ProtocolFamily.Protocol4Quantized)
             && message is Incoming.P4 { Value: var m })
         {
-            if (m.Features.TryGetValue(P4EQ.Parametric, out var v) && v.Length >= 19)
+            var features = m.Features;
+            if (features.TryGetValue(P4EQ.Parametric, out var v) && v.Length >= 19)
             {
                 byte category = P4EQ.Unmap(v[0]);
                 int count = v[2];
@@ -167,9 +173,14 @@ public sealed class EQCodec
                 bool isCustom = category == Model.CustomCategory;
                 return new EQSnapshot(isCustom ? Model.CustomCategory : category, isCustom ? bands.ToArray() : null);
             }
-            if (m.Features.TryGetValue(P4EQ.Quantized, out var vq) && vq.Length >= 8)
+            if ((features.TryGetValue(P4EQ.QuantizedState, out var vq) || features.TryGetValue(P4EQ.Quantized, out vq))
+                && vq.Length >= 1)
             {
-                return new EQSnapshot(Model.CustomCategory, P4EQ.GainsFromQuantized(vq[1..8]));
+                if (vq[0] == 0xC1 && vq.Length >= 8)
+                {
+                    return new EQSnapshot(Model.CustomCategory, P4EQ.GainsFromQuantized(vq[1..8]));
+                }
+                return new EQSnapshot(P4EQ.Unmap(vq[0]), null);
             }
             return null;
         }
@@ -206,6 +217,9 @@ public static class P4EQ
 {
     public const ushort Query = 0x0E01;
     public const ushort Parametric = 0x0E02;
+    /// <summary>Read/notification feature for quantized Protocol 4 speakers (JBL Grip <c>0x2132</c>).</summary>
+    public const ushort QuantizedState = 0x0E7E;
+    /// <summary>Write feature for quantized Protocol 4 speakers (<c>category + [7 step indices if custom] + 7 × 20-byte Q29 biquads</c>).</summary>
     public const ushort Quantized = 0x0E7F;
 
     /// <summary>Legacy category → Protocol 4 category.</summary>
@@ -245,10 +259,20 @@ public static class P4EQ
 
     public static readonly float[] OtherBandSteps = Enumerable.Range(0, 25).Select(i => 6 - 0.5f * i).ToArray();
 
+    /// <summary>Quantized preset write (<c>0x0E7F</c>): <c>p4Category | 7 × 20-byte Q29 biquads</c> (141 bytes).</summary>
+    public static byte[]? QuantizedPresetValue(byte category, EQBand[] bands)
+    {
+        if (!CategoryMap.TryGetValue(category, out byte mapped) || bands.Length != 7) return null;
+        var v = new List<byte>(1 + bands.Length * 20) { mapped };
+        v.AddRange(BiquadBytes(bands));
+        return v.ToArray();
+    }
+
+    /// <summary>Quantized custom write (<c>0x0E7F</c>): <c>0xC1 | 7 step indices | 7 × 20-byte Q29 biquads</c> (148 bytes).</summary>
     public static byte[]? QuantizedValue(float[] gains)
     {
         if (gains.Length != 7) return null;
-        var v = new List<byte> { 0xC1 };
+        var v = new List<byte>(8 + 7 * 20) { 0xC1 };
         for (int i = 0; i < gains.Length; i++)
         {
             var table = i == 0 ? FirstBandSteps : OtherBandSteps;
@@ -256,7 +280,30 @@ public static class P4EQ
             if (index < 0) return null;
             v.Add((byte)index);
         }
+        var bands = EQLayouts.ParametricShape.Zip(gains, (band, gain) => new EQBand(band.Type, band.Frequency, gain, band.Q)).ToArray();
+        v.AddRange(BiquadBytes(bands));
         return v.ToArray();
+    }
+
+    /// <summary>Encodes biquad bands as little-endian Q29 fixed-point <c>(b0/a0, b1/a0, b2/a0, -a1/a0, -a2/a0)</c> at 48 kHz.</summary>
+    public static byte[] BiquadBytes(EQBand[] bands, double sampleRate = 48000)
+    {
+        const double scale = 1 << 29;
+        var result = new List<byte>(bands.Length * 20);
+        foreach (var band in bands)
+        {
+            var (b0, b1, b2, a0, a1, a2) = EQResponse.BiquadCoefficients(band, sampleRate);
+            foreach (double coeff in new[] { b0 / a0, b1 / a0, b2 / a0, -a1 / a0, -a2 / a0 })
+            {
+                int q29 = (int)Math.Round(coeff * scale, MidpointRounding.AwayFromZero);
+                uint bits = unchecked((uint)q29);
+                result.Add((byte)(bits & 0xFF));
+                result.Add((byte)((bits >> 8) & 0xFF));
+                result.Add((byte)((bits >> 16) & 0xFF));
+                result.Add((byte)((bits >> 24) & 0xFF));
+            }
+        }
+        return result.ToArray();
     }
 
     public static float[] GainsFromQuantized(byte[] indices)

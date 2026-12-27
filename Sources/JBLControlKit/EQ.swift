@@ -82,32 +82,36 @@ public enum EQResponse {
         bands.reduce(0) { $0 + biquadGain(at: f, band: $1, fs: sampleRate) }
     }
 
-    static func biquadGain(at f: Double, band: EQBand, fs: Double) -> Double {
+    static func biquadCoefficients(band: EQBand, fs: Double = 48000) -> (b0: Double, b1: Double, b2: Double, a0: Double, a1: Double, a2: Double) {
         let f0 = Double(band.frequency), q = Double(band.q), g = Double(band.gain)
         let a = pow(10, g / 40)
         let w0 = 2 * Double.pi * f0 / fs
         let alpha = sin(w0) / (2 * q)
         let c = cos(w0)
-        let (b0, b1, b2, a0, a1, a2): (Double, Double, Double, Double, Double, Double)
         switch band.type {
         case .peaking:
-            (b0, b1, b2) = (1 + alpha * a, -2 * c, 1 - alpha * a)
-            (a0, a1, a2) = (1 + alpha / a, -2 * c, 1 - alpha / a)
+            return (1 + alpha * a, -2 * c, 1 - alpha * a, 1 + alpha / a, -2 * c, 1 - alpha / a)
         case .lowShelf:
             let s = 2 * sqrt(a) * alpha
-            (b0, b1, b2) = (a * ((a + 1) - (a - 1) * c + s), 2 * a * ((a - 1) - (a + 1) * c), a * ((a + 1) - (a - 1) * c - s))
-            (a0, a1, a2) = ((a + 1) + (a - 1) * c + s, -2 * ((a - 1) + (a + 1) * c), (a + 1) + (a - 1) * c - s)
+            return (
+                a * ((a + 1) - (a - 1) * c + s), 2 * a * ((a - 1) - (a + 1) * c), a * ((a + 1) - (a - 1) * c - s),
+                (a + 1) + (a - 1) * c + s, -2 * ((a - 1) + (a + 1) * c), (a + 1) + (a - 1) * c - s
+            )
         case .highShelf:
             let s = 2 * sqrt(a) * alpha
-            (b0, b1, b2) = (a * ((a + 1) + (a - 1) * c + s), -2 * a * ((a - 1) + (a + 1) * c), a * ((a + 1) + (a - 1) * c - s))
-            (a0, a1, a2) = ((a + 1) - (a - 1) * c + s, 2 * ((a - 1) - (a + 1) * c), (a + 1) - (a - 1) * c - s)
+            return (
+                a * ((a + 1) + (a - 1) * c + s), -2 * a * ((a - 1) + (a + 1) * c), a * ((a + 1) + (a - 1) * c - s),
+                (a + 1) - (a - 1) * c + s, 2 * ((a - 1) - (a + 1) * c), (a + 1) - (a - 1) * c - s
+            )
         case .lowPass:
-            (b0, b1, b2) = ((1 - c) / 2, 1 - c, (1 - c) / 2)
-            (a0, a1, a2) = (1 + alpha, -2 * c, 1 - alpha)
+            return ((1 - c) / 2, 1 - c, (1 - c) / 2, 1 + alpha, -2 * c, 1 - alpha)
         case .highPass:
-            (b0, b1, b2) = ((1 + c) / 2, -(1 + c), (1 + c) / 2)
-            (a0, a1, a2) = (1 + alpha, -2 * c, 1 - alpha)
+            return ((1 + c) / 2, -(1 + c), (1 + c) / 2, 1 + alpha, -2 * c, 1 - alpha)
         }
+    }
+
+    static func biquadGain(at f: Double, band: EQBand, fs: Double) -> Double {
+        let (b0, b1, b2, a0, a1, a2) = biquadCoefficients(band: band, fs: fs)
         let w = 2 * Double.pi * f / fs
         // |H(e^jw)| via real/imag parts of numerator and denominator.
         let nr = b0 + b1 * cos(w) + b2 * cos(2 * w), ni = -(b1 * sin(w) + b2 * sin(2 * w))
