@@ -221,6 +221,35 @@ public class CodecTests
     }
 
     [Fact]
+    public void GripAmbientLightParsesAndEncodes()
+    {
+        var grip = Catalog.Model(0x2132)!;
+        Assert.True(grip.HasLightShow);
+        Assert.False(Flip7.HasLightShow);
+
+        var d = new MessageDecoder();
+        var state = new AmbientLightState();
+        var baseline = Bytes("00 DD 01 00 01 00 28 00 00 00 00 0D 01 00 80 40 0D 01 00 8A 41 0D 01 00 B5 42 0D 01 00 B2 43 0D 01 00 81 46 0D 01 00 01 80 0D 04 00 01 FF FF FF");
+        var msg = Assert.IsType<Incoming.P4>(d.Feed(baseline).First());
+        Assert.True(P4Light.Merge(msg.Value, ref state));
+        Assert.Equal(new AmbientLightState { IsOn = true, Theme = 0x8A, Brightness = 53, Tempo = 50, Color = new LightRgb(255, 255, 255) }, state);
+
+        var offReply = Bytes("00 DD 01 00 01 00 28 00 00 00 00 0D 01 00 00 40 0D 01 00 FF 41 0D 01 00 35 42 0D 01 00 B2 43 0D 01 00 81 46 0D 01 00 01 80 0D 04 00 01 FF FF FF");
+        var offMsg = Assert.IsType<Incoming.P4>(d.Feed(offReply).First());
+        Assert.True(P4Light.Merge(offMsg.Value, ref state));
+        Assert.Equal(false, state.IsOn);
+        Assert.Equal((byte)0x8A, state.Theme);
+        Assert.Equal(53, state.Brightness);
+
+        Assert.Equal(new[] { Bytes("00 DD 02 00 01 00 05 00 00 0D 01 00 00") }, P4Light.SetPower(false).Packets);
+        Assert.Equal(new[] { Bytes("00 DD 02 00 01 00 05 00 00 0D 01 00 80") }, P4Light.SetPower(true).Packets);
+        Assert.Equal(new[] { Bytes("00 DD 02 00 01 00 05 00 41 0D 01 00 90") }, P4Light.SetBrightness(16).Packets);
+        Assert.Equal(new[] { Bytes("00 DD 02 00 01 00 05 00 42 0D 01 00 B2") }, P4Light.SetTempo(50).Packets);
+        Assert.Equal(new[] { Bytes("00 DD 02 00 01 00 05 00 40 0D 01 00 81") }, P4Light.SetTheme(0x81).Packets);
+        Assert.Equal(new[] { Bytes("00 DD 02 00 01 00 08 00 80 0D 04 00 01 00 66 FF") }, P4Light.SetColor(new LightRgb(0, 0x66, 0xFF)).Packets);
+    }
+
+    [Fact]
     public void Protocol4MessagesSplitAndReassemble()
     {
         var big = new P4Message(P4Message.CommandGet, Enumerable.Repeat((byte)0x5A, 1000).ToArray());

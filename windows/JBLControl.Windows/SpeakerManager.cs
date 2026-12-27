@@ -277,8 +277,13 @@ public sealed class SpeakerManager : ObservableObject, IAsyncDisposable
         if (!browsing && Status == SpeakerStatus.Connected) StopScan();
     }
 
-    private List<byte[]> InfoRequests() =>
-        Model?.Family.UsesProtocol4() == true ? P4Info.ReadRequest.Packets : new List<byte[]> { Frame.RequestInfo.Encoded };
+    private List<byte[]> InfoRequests()
+    {
+        if (Model?.Family.UsesProtocol4() != true) return new List<byte[]> { Frame.RequestInfo.Encoded };
+        var packets = P4Info.ReadRequest.Packets;
+        if (Model.HasLightShow) packets.AddRange(P4Light.ReadRequest.Packets);
+        return packets;
+    }
 
     public void Refresh()
     {
@@ -1038,6 +1043,7 @@ public sealed class SpeakerManager : ObservableObject, IAsyncDisposable
             new Frame(0x6C, new byte[] { 0x00 }).Encoded, Frame.RequestEq.Encoded,
         };
         requests.AddRange(P4Info.ReadRequest.Packets);
+        if (Model?.HasLightShow == true) requests.AddRange(P4Light.ReadRequest.Packets);
         requests.AddRange(P4Message.Set(new[] { (P4EQ.Query, new byte[] { 0xFF }) }).Packets);
         Enqueue(requests);
         await Task.Delay(TimeSpan.FromSeconds(3));

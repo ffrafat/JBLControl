@@ -265,6 +265,43 @@ import Testing
     }
 }
 
+@Test func gripAmbientLightParsesAndEncodes() throws {
+    let grip = try #require(Catalog.model(0x2132))
+    #expect(grip.hasLightShow)
+    #expect(!flip7.hasLightShow)
+
+    var d = MessageDecoder()
+    var state = AmbientLightState()
+    // Captured from a real JBL Grip (PID 2132, firmware 26.14.12) answering P4 GET 0x0D00..0x0D80.
+    let baseline = bytes("00 DD 01 00 01 00 28 00 00 00 00 0D 01 00 80 40 0D 01 00 8A 41 0D 01 00 B5 42 0D 01 00 B2 43 0D 01 00 81 46 0D 01 00 01 80 0D 04 00 01 FF FF FF")
+    guard case .p4(let msg) = try #require(d.feed(baseline).first) else {
+        Issue.record("Expected P4 message")
+        return
+    }
+    #expect(P4Light.merge(msg, into: &state))
+    #expect(state == AmbientLightState(isOn: true, theme: 0x8A, brightness: 53, tempo: 50, color: LightRGB(r: 255, g: 255, b: 255)))
+
+    // Power-off reply sets 0x0D00=00, 0x0D40=FF, 0x0D41=35 (bit 7 cleared); theme 0x8A is preserved.
+    let offReply = bytes("00 DD 01 00 01 00 28 00 00 00 00 0D 01 00 00 40 0D 01 00 FF 41 0D 01 00 35 42 0D 01 00 B2 43 0D 01 00 81 46 0D 01 00 01 80 0D 04 00 01 FF FF FF")
+    guard case .p4(let offMsg) = try #require(d.feed(offReply).first) else { return }
+    #expect(P4Light.merge(offMsg, into: &state))
+    #expect(state.isOn == false)
+    #expect(state.theme == 0x8A)
+    #expect(state.brightness == 53)
+
+    // Color notification (0x0D80 = 01 00 66 FF) and brightness notification (0x0D41 = 90 -> 16%).
+    guard case .p4(let colorMsg) = try #require(d.feed(bytes("00 DD 03 00 01 00 0A 00 00 00 80 0D 04 00 01 00 66 FF")).first) else { return }
+    #expect(P4Light.merge(colorMsg, into: &state))
+    #expect(state.color == LightRGB(r: 0, g: 0x66, b: 0xFF))
+
+    #expect(P4Light.setPower(false).packets == [bytes("00 DD 02 00 01 00 05 00 00 0D 01 00 00")])
+    #expect(P4Light.setPower(true).packets == [bytes("00 DD 02 00 01 00 05 00 00 0D 01 00 80")])
+    #expect(P4Light.setBrightness(16).packets == [bytes("00 DD 02 00 01 00 05 00 41 0D 01 00 90")])
+    #expect(P4Light.setTempo(50).packets == [bytes("00 DD 02 00 01 00 05 00 42 0D 01 00 B2")])
+    #expect(P4Light.setTheme(0x81).packets == [bytes("00 DD 02 00 01 00 05 00 40 0D 01 00 81")])
+    #expect(P4Light.setColor(LightRGB(r: 0, g: 0x66, b: 0xFF)).packets == [bytes("00 DD 02 00 01 00 08 00 80 0D 04 00 01 00 66 FF")])
+}
+
 @Test func protocol4MessagesSplitAndReassemble() {
     let big = P4Message(command: P4Message.get, payload: Array(repeating: 0x5A, count: 1000))
     let packets = big.packets

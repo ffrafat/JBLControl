@@ -102,6 +102,103 @@ public enum P4Info {
     }
 }
 
+/// RGB color for Protocol 4 ambient light control (`0x0D80`).
+public struct LightRGB: Equatable, Sendable {
+    public var r: UInt8
+    public var g: UInt8
+    public var b: UInt8
+
+    public init(r: UInt8, g: UInt8, b: UInt8) {
+        self.r = r
+        self.g = g
+        self.b = b
+    }
+}
+
+/// Current ambient light state on Protocol 4 speakers with `LIGHT_SHOW` (confirmed on JBL Grip `0x2132`).
+public struct AmbientLightState: Equatable, Sendable {
+    public var isOn: Bool?
+    /// Active theme byte (`0x81...0x8C`), preserved across power-off (`0xFF`).
+    public var theme: UInt8?
+    /// 0...100
+    public var brightness: Int?
+    /// 0...100
+    public var tempo: Int?
+    public var color: LightRGB?
+
+    public init(isOn: Bool? = nil, theme: UInt8? = nil, brightness: Int? = nil, tempo: Int? = nil, color: LightRGB? = nil) {
+        self.isOn = isOn
+        self.theme = theme
+        self.brightness = brightness
+        self.tempo = tempo
+        self.color = color
+    }
+}
+
+/// Protocol 4 ambient light features (`0x0D00` / `0x0D40` / `0x0D41` / `0x0D42` / `0x0D80`), confirmed on JBL Grip (`0x2132`).
+public enum P4Light {
+    public static let power: UInt16 = 0x0D00
+    public static let theme: UInt16 = 0x0D40
+    public static let brightness: UInt16 = 0x0D41
+    public static let tempo: UInt16 = 0x0D42
+    public static let color: UInt16 = 0x0D80
+    /// Valid theme ID range confirmed on JBL Grip (`0x81` through `0x8C`).
+    public static let themeRange: ClosedRange<UInt8> = 0x81...0x8C
+
+    public static let readRequest = P4Message.get([power, theme, brightness, tempo, color])
+
+    public static func setPower(_ on: Bool) -> P4Message {
+        P4Message.set([(power, [on ? 0x80 : 0x00])])
+    }
+
+    public static func setTheme(_ id: UInt8) -> P4Message {
+        let clamped = min(max(id, themeRange.lowerBound), themeRange.upperBound)
+        return P4Message.set([(theme, [clamped])])
+    }
+
+    public static func setBrightness(_ percent: Int) -> P4Message {
+        let clamped = UInt8(min(max(percent, 0), 100))
+        return P4Message.set([(brightness, [0x80 | clamped])])
+    }
+
+    public static func setTempo(_ percent: Int) -> P4Message {
+        let clamped = UInt8(min(max(percent, 0), 100))
+        return P4Message.set([(tempo, [0x80 | clamped])])
+    }
+
+    public static func setColor(_ rgb: LightRGB) -> P4Message {
+        P4Message.set([(color, [0x01, rgb.r, rgb.g, rgb.b])])
+    }
+
+    /// Merges any ambient light features present in `message` into `state`. Returns `true` if any field matched.
+    @discardableResult
+    public static func merge(_ message: P4Message, into state: inout AmbientLightState) -> Bool {
+        let f = message.features
+        var updated = false
+        if let v = f[power], let byte = v.first {
+            state.isOn = (byte & 0x80) != 0
+            updated = true
+        }
+        if let v = f[theme], let byte = v.first {
+            if byte != 0xFF { state.theme = byte }
+            updated = true
+        }
+        if let v = f[brightness], let byte = v.first {
+            state.brightness = min(Int(byte & 0x7F), 100)
+            updated = true
+        }
+        if let v = f[tempo], let byte = v.first {
+            state.tempo = min(Int(byte & 0x7F), 100)
+            updated = true
+        }
+        if let v = f[color], v.count >= 4 {
+            state.color = LightRGB(r: v[1], g: v[2], b: v[3])
+            updated = true
+        }
+        return updated
+    }
+}
+
 private func le16(_ v: UInt16) -> [UInt8] { [UInt8(v & 0xFF), UInt8(v >> 8)] }
 
 /// Anything the speaker sends on the notify characteristic.

@@ -79,6 +79,10 @@ struct SpeakerControls: View {
                     VolumeRow(volume: volume)
                         .transition(.opacity)
                 }
+                if speaker.model?.hasLightShow == true {
+                    AmbientLightRow()
+                        .transition(.opacity)
+                }
             }
             if connected, let model = speaker.model, model.hasEQ {
                 if model.pickerPresets.count > 1 {

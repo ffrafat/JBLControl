@@ -36,6 +36,7 @@ final class SpeakerManager: NSObject {
     private(set) var battery: Int?
     private(set) var isCharging = false
     private(set) var firmware: String?
+    private(set) var light: AmbientLightState?
     private(set) var eq: EQSnapshot?
     /// Last known custom curve; survives replies that don't carry it.
     private(set) var customGains: [Float] = []
@@ -146,12 +147,57 @@ final class SpeakerManager: NSObject {
 
     private func infoRequests() -> [Data] {
         guard model?.family.usesProtocol4 == true else { return [Frame.requestInfo.encoded] }
-        return P4Info.readRequest.packets
+        let extra = model?.hasLightShow == true ? P4Light.readRequest.packets : []
+        return P4Info.readRequest.packets + extra
     }
 
     func refresh() {
         guard status == .connected else { return }
         enqueue(infoRequests() + (codec?.readRequests() ?? []))
+    }
+
+    func setLightPower(_ on: Bool) {
+        guard status == .connected, canWrite, model?.hasLightShow == true else { return }
+        var state = light ?? AmbientLightState()
+        state.isOn = on
+        light = state
+        enqueue(P4Light.setPower(on).packets)
+    }
+
+    func setLightBrightness(_ percent: Int) {
+        guard status == .connected, canWrite, model?.hasLightShow == true else { return }
+        let clamped = min(max(percent, 0), 100)
+        var state = light ?? AmbientLightState()
+        state.brightness = clamped
+        state.isOn = true
+        light = state
+        enqueue(P4Light.setBrightness(clamped).packets)
+    }
+
+    func setLightTempo(_ percent: Int) {
+        guard status == .connected, canWrite, model?.hasLightShow == true else { return }
+        let clamped = min(max(percent, 0), 100)
+        var state = light ?? AmbientLightState()
+        state.tempo = clamped
+        light = state
+        enqueue(P4Light.setTempo(clamped).packets)
+    }
+
+    func setLightColor(_ rgb: LightRGB) {
+        guard status == .connected, canWrite, model?.hasLightShow == true else { return }
+        var state = light ?? AmbientLightState()
+        state.color = rgb
+        light = state
+        enqueue(P4Light.setColor(rgb).packets)
+    }
+
+    func setLightTheme(_ id: UInt8) {
+        guard status == .connected, canWrite, model?.hasLightShow == true else { return }
+        var state = light ?? AmbientLightState()
+        state.theme = id
+        state.isOn = true
+        light = state
+        enqueue(P4Light.setTheme(id).packets + P4Light.readRequest.packets)
     }
 
     func select(_ preset: EQPreset) {
@@ -217,7 +263,7 @@ final class SpeakerManager: NSObject {
     func choose(_ speaker: DiscoveredSpeaker) {
         remember(name: speaker.name, productID: speaker.productID, id: speaker.id)
         clearDeviceState()
-        name = nil; colorCode = nil; battery = nil; firmware = nil; eq = nil
+        name = nil; colorCode = nil; battery = nil; firmware = nil; light = nil; eq = nil
         if let pid = speaker.productID { setProductID(pid) }
         connect(speaker.peripheral)
     }
@@ -227,7 +273,7 @@ final class SpeakerManager: NSObject {
         if let peripheral { central.cancelPeripheralConnection(peripheral) }
         peripheral = nil
         clearDeviceState()
-        name = nil; productID = nil; colorCode = nil; battery = nil; firmware = nil; eq = nil
+        name = nil; productID = nil; colorCode = nil; battery = nil; firmware = nil; light = nil; eq = nil
         status = .searching
         scan()
     }
@@ -316,7 +362,7 @@ final class SpeakerManager: NSObject {
 
     /// Forget what the last speaker reported, so none of it shows for whichever speaker connects next.
     private func clearDeviceInfo() {
-        name = nil; colorCode = nil; battery = nil; isCharging = false; firmware = nil; eq = nil
+        name = nil; colorCode = nil; battery = nil; isCharging = false; firmware = nil; light = nil; eq = nil
     }
 
     private func clearDeviceState() {
@@ -389,6 +435,10 @@ final class SpeakerManager: NSObject {
     private func handle(_ message: Incoming) {
         if case .p4(let p4) = message {
             for token in P4Info.parse(p4) { applyInfoToken(token) }
+            if model?.hasLightShow == true {
+                var state = light ?? AmbientLightState()
+                if P4Light.merge(p4, into: &state) { light = state }
+            }
         }
         if let codec, let snapshot = codec.parse(message) {
             let superseded = eqNext != nil
@@ -456,8 +506,11 @@ final class SpeakerManager: NSObject {
         if let model, customGains.count != model.customBands.count {
             customGains = Array(repeating: 0, count: model.customBands.count)
         }
-        if wasUnknown, status == .connected, eq == nil, let codec {
-            enqueue(codec.readRequests())
+        if wasUnknown, status == .connected {
+            var extra: [Data] = []
+            if model?.hasLightShow == true, light == nil { extra += P4Light.readRequest.packets }
+            if eq == nil, let codec { extra += codec.readRequests() }
+            if !extra.isEmpty { enqueue(extra) }
         }
     }
 
@@ -486,7 +539,9 @@ final class SpeakerManager: NSObject {
         enqueue([
             Frame.requestInfo.encoded, Frame.requestVersion.encoded, Frame(0x61).encoded,
             Frame(0x6C, [0x00]).encoded, Frame.requestEQ.encoded,
-        ] + P4Info.readRequest.packets + P4Message.set([(P4EQ.query, [0xFF])]).packets)
+        ] + P4Info.readRequest.packets
+          + (model?.hasLightShow == true ? P4Light.readRequest.packets : [])
+          + P4Message.set([(P4EQ.query, [0xFF])]).packets)
         try? await Task.sleep(for: .seconds(3))
     }
 
