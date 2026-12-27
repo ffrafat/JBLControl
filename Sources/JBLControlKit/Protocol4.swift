@@ -40,18 +40,162 @@ public struct P4Message: Equatable, Sendable {
     }
 
     /// `feature → value` pairs of a GET reply or notification.
+    /// Real Protocol 4 replies and notifications (`0x0001`, `0x0003`) carry a 2-byte `00 00` status prefix before the TLV list.
     public var features: [UInt16: [UInt8]] {
+        let hasStatusPrefix = command == Self.notification || (payload.count >= 2 && payload[0] == 0x00 && payload[1] == 0x00)
+        if hasStatusPrefix, let parsed = parseFeatures(startingAt: 2) {
+            return parsed
+        }
+        if let parsed = parseFeatures(startingAt: 0) {
+            return parsed
+        }
+        if payload.count >= 2, payload[0] == 0x00, payload[1] == 0x00, let parsed = parseFeatures(startingAt: 2) {
+            return parsed
+        }
+        return [:]
+    }
+
+    private func parseFeatures(startingAt start: Int) -> [UInt16: [UInt8]]? {
+        guard start <= payload.count else { return nil }
         var out: [UInt16: [UInt8]] = [:]
-        var o = 0
-        let p = payload
-        while o + 4 <= p.count {
-            let feature = UInt16(p[o]) | UInt16(p[o + 1]) << 8
-            let length = Int(p[o + 2]) | Int(p[o + 3]) << 8
-            guard o + 4 + length <= p.count else { break }
-            out[feature] = Array(p[(o + 4)..<(o + 4 + length)])
+        var o = start
+        while o + 4 <= payload.count {
+            let feature = UInt16(payload[o]) | UInt16(payload[o + 1]) << 8
+            let length = Int(payload[o + 2]) | Int(payload[o + 3]) << 8
+            guard o + 4 + length <= payload.count else { return nil }
+            out[feature] = Array(payload[(o + 4)..<(o + 4 + length)])
             o += 4 + length
         }
-        return out
+        return o == payload.count ? out : nil
+    }
+}
+
+/// Protocol 4 device-info features (`0x0001` GET / `0x0003` notification), confirmed on JBL Grip (`0x2132`).
+public enum P4Info {
+    public static let productID: UInt16 = 0x0004
+    public static let color: UInt16 = 0x0005
+    public static let name: UInt16 = 0x0006
+    public static let firmware: UInt16 = 0x000C
+    public static let battery: UInt16 = 0x000D
+
+    public static let readRequest = P4Message.get([productID, color, name, firmware, battery])
+
+    public static func parse(_ message: P4Message) -> [InfoToken] {
+        let f = message.features
+        var tokens: [InfoToken] = []
+        if let v = f[name], !v.isEmpty {
+            tokens.append(.name(String(decoding: v, as: UTF8.self)))
+        }
+        if let v = f[productID], v.count >= 2 {
+            tokens.append(.productID(UInt16(v[0]) | UInt16(v[1]) << 8))
+        }
+        if let v = f[color], !v.isEmpty {
+            tokens.append(.color(v[0]))
+        }
+        if let v = f[battery], !v.isEmpty {
+            tokens.append(.battery(level: Int(v[0] & 0x7F), charging: v[0] & 0x80 != 0))
+        }
+        if let v = f[firmware], !v.isEmpty {
+            tokens.append(.firmware(FirmwareVersion.format(v)))
+        }
+        return tokens
+    }
+}
+
+/// RGB color for Protocol 4 ambient light control (`0x0D80`).
+public struct LightRGB: Equatable, Sendable {
+    public var r: UInt8
+    public var g: UInt8
+    public var b: UInt8
+
+    public init(r: UInt8, g: UInt8, b: UInt8) {
+        self.r = r
+        self.g = g
+        self.b = b
+    }
+}
+
+/// Current ambient light state on Protocol 4 speakers with `LIGHT_SHOW` (confirmed on JBL Grip `0x2132`).
+public struct AmbientLightState: Equatable, Sendable {
+    public var isOn: Bool?
+    /// Active theme byte (`0x81...0x8C`), preserved across power-off (`0xFF`).
+    public var theme: UInt8?
+    /// 0...100
+    public var brightness: Int?
+    /// 0...100
+    public var tempo: Int?
+    public var color: LightRGB?
+
+    public init(isOn: Bool? = nil, theme: UInt8? = nil, brightness: Int? = nil, tempo: Int? = nil, color: LightRGB? = nil) {
+        self.isOn = isOn
+        self.theme = theme
+        self.brightness = brightness
+        self.tempo = tempo
+        self.color = color
+    }
+}
+
+/// Protocol 4 ambient light features (`0x0D00` / `0x0D40` / `0x0D41` / `0x0D42` / `0x0D80`), confirmed on JBL Grip (`0x2132`).
+public enum P4Light {
+    public static let power: UInt16 = 0x0D00
+    public static let theme: UInt16 = 0x0D40
+    public static let brightness: UInt16 = 0x0D41
+    public static let tempo: UInt16 = 0x0D42
+    public static let color: UInt16 = 0x0D80
+    /// Valid theme ID range confirmed on JBL Grip (`0x81` through `0x8C`).
+    public static let themeRange: ClosedRange<UInt8> = 0x81...0x8C
+
+    public static let readRequest = P4Message.get([power, theme, brightness, tempo, color])
+
+    public static func setPower(_ on: Bool) -> P4Message {
+        P4Message.set([(power, [on ? 0x80 : 0x00])])
+    }
+
+    public static func setTheme(_ id: UInt8) -> P4Message {
+        let clamped = min(max(id, themeRange.lowerBound), themeRange.upperBound)
+        return P4Message.set([(theme, [clamped])])
+    }
+
+    public static func setBrightness(_ percent: Int) -> P4Message {
+        let clamped = UInt8(min(max(percent, 0), 100))
+        return P4Message.set([(brightness, [0x80 | clamped])])
+    }
+
+    public static func setTempo(_ percent: Int) -> P4Message {
+        let clamped = UInt8(min(max(percent, 0), 100))
+        return P4Message.set([(tempo, [0x80 | clamped])])
+    }
+
+    public static func setColor(_ rgb: LightRGB) -> P4Message {
+        P4Message.set([(color, [0x01, rgb.r, rgb.g, rgb.b])])
+    }
+
+    /// Merges any ambient light features present in `message` into `state`. Returns `true` if any field matched.
+    @discardableResult
+    public static func merge(_ message: P4Message, into state: inout AmbientLightState) -> Bool {
+        let f = message.features
+        var updated = false
+        if let v = f[power], let byte = v.first {
+            state.isOn = (byte & 0x80) != 0
+            updated = true
+        }
+        if let v = f[theme], let byte = v.first {
+            if byte != 0xFF { state.theme = byte }
+            updated = true
+        }
+        if let v = f[brightness], let byte = v.first {
+            state.brightness = min(Int(byte & 0x7F), 100)
+            updated = true
+        }
+        if let v = f[tempo], let byte = v.first {
+            state.tempo = min(Int(byte & 0x7F), 100)
+            updated = true
+        }
+        if let v = f[color], v.count >= 4 {
+            state.color = LightRGB(r: v[1], g: v[2], b: v[3])
+            updated = true
+        }
+        return updated
     }
 }
 

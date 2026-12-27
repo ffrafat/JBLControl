@@ -141,12 +141,112 @@ public class CodecTests
     {
         var model = Catalog.Model(0x2168)!;
         var packet = new EQCodec(model).SetCustom(new float[] { 6, 0, -6, 0.5f, 0, 0, 0 }).First();
+        // DD00 | SET | 1 | 0 | len (152) | feature 0E7F | len (148) | C1 | 7 step indices | 7 × 20-byte Q29 biquads
+        Assert.Equal(new byte[] { 0x00, 0xDD, 0x02, 0x00, 0x01, 0x00 }, packet.Take(6));
+        Assert.Equal(new byte[] { 0x7F, 0x0E }, packet.Skip(8).Take(2));
+        byte[] value = packet.Skip(12).ToArray();
+        Assert.Equal(148, value.Length);
         // value: C1 | band1 index of +6 = 0 | 0 dB = 12 | -6 dB = 24 | +0.5 = 11 | 12 | 12 | 12
-        Assert.Equal(new byte[] { 0xC1, 0, 12, 24, 11, 12, 12, 12 }, packet.Skip(packet.Length - 8));
+        Assert.Equal(new byte[] { 0xC1, 0, 12, 24, 11, 12, 12, 12 }, value.Take(8));
         var quantized = P4EQ.QuantizedValue(new float[] { -9, 0, 0, 0, 0, 0, 0 });
         Assert.NotNull(quantized);
         Assert.Equal(24, quantized![1]);
         Assert.Null(P4EQ.QuantizedValue(new float[] { 0.3f, 0, 0, 0, 0, 0, 0 }));
+    }
+
+    [Fact]
+    public void GripInfoAndEqParseAndEncode()
+    {
+        var grip = Catalog.Model(0x2132)!;
+        Assert.Equal(SupportLevel.Verified, grip.Support);
+        Assert.False(grip.WritesNeedOptIn);
+        Assert.Equal(new[] { "Signature", "Chill", "Energetic", "Vocal", "Custom" }, grip.PickerPresets.Select(p => p.Name));
+        Assert.Equal("Blue", grip.Color(0x02).Name);
+
+        var d = new MessageDecoder();
+        var infoPacket = Bytes("""
+            00 DD 01 00 01 00 25 00 00 00 04 00 02 00 32 21 05 00 01 00 02
+            06 00 08 00 4A 42 4C 20 47 72 69 70 0C 00 03 00 1A 0E 0C 0D 00 01 00 17
+            """);
+        var incomingInfo = Assert.IsType<Incoming.P4>(d.Feed(infoPacket).First());
+        Assert.Equal(new InfoToken[]
+        {
+            new InfoToken.Name("JBL Grip"),
+            new InfoToken.ProductId(0x2132),
+            new InfoToken.Color(0x02),
+            new InfoToken.Battery(23, false),
+            new InfoToken.Firmware("26.14.12"),
+        }, P4Info.Parse(incomingInfo.Value));
+
+        var charging = Assert.IsType<Incoming.P4>(d.Feed(Bytes("00 DD 03 00 01 00 07 00 00 00 0D 00 01 00 96")).First());
+        Assert.Equal(new InfoToken[] { new InfoToken.Battery(22, true) }, P4Info.Parse(charging.Value));
+
+        var codec = new EQCodec(grip);
+        Assert.True(codec.WriteRepliesWithState);
+        var sigNotification = Bytes("""
+            00 DD 03 00 01 00 93 00 00 00 7E 0E 8D 00 80
+            00 00 00 20 2B 95 BD C0 E0 95 44 1F D6 6A 42 3F 21 6A BB E0
+            00 00 00 20 8E A1 8D C0 EA 11 7B 1F 73 5E 72 3F 17 EE 84 E0
+            00 00 00 20 B6 18 2A C1 25 6B F8 1E 4B E7 D5 3E DC 94 07 E1
+            00 00 00 20 8B 7A 8D C2 67 42 FA 1D 76 85 72 3D 9A BD 05 E2
+            00 00 00 20 51 0A F0 C5 B0 4D 1C 1C B0 F5 0F 3A 51 B2 E3 E3
+            00 00 00 20 51 97 BB CE 36 8E E3 18 B0 68 44 31 CB 71 1C E7
+            00 00 00 20 65 94 27 EC 59 D7 B0 07 9C 6B D8 13 A8 28 4F F8
+            """);
+        Assert.Equal(new EQSnapshot(0x06, null), codec.Parse(d.Feed(sigNotification).First()));
+
+        var customNotification = Bytes("""
+            00 DD 03 00 01 00 9A 00 00 00 7E 0E 94 00 C1 08 0C 0C 0C 0C 0C 0C
+            33 ED 0A 20 AE 3A B3 C0 49 47 44 1F 67 05 4D 3F 9A 0B B1 E0
+            00 00 00 20 8D A1 8D C0 EA 11 7B 1F 73 5E 72 3F 16 EE 84 E0
+            00 00 00 20 B5 18 2A C1 26 6B F8 1E 4B E7 D5 3E DA 94 07 E1
+            00 00 00 20 89 7A 8D C2 68 42 FA 1D 77 85 72 3D 98 BD 05 E2
+            00 00 00 20 4D 0A F0 C5 B2 4D 1C 1C B3 F5 0F 3A 4E B2 E3 E3
+            00 00 00 20 46 97 BB CE 39 8E E3 18 BA 68 44 31 C7 71 1C E7
+            00 00 00 20 54 94 27 EC 57 D7 B0 07 AC 6B D8 13 A9 28 4F F8
+            """);
+        Assert.Equal(new EQSnapshot(0xC1, new float[] { 2, 0, 0, 0, 0, 0, 0 }), codec.Parse(d.Feed(customNotification).First()));
+        var customWrite = codec.SetCustom(new float[] { 2, 0, 0, 0, 0, 0, 0 }).First();
+        byte[] customWrittenValue = customWrite.Skip(12).ToArray();
+        byte[] customCapturedValue = customNotification.Skip(14).ToArray();
+        Assert.Equal(148, customWrittenValue.Length);
+        Assert.Equal(customCapturedValue.Take(8), customWrittenValue.Take(8));
+        for (int i = 0; i < 35; i++)
+        {
+            int o = 8 + i * 4;
+            int a = BitConverter.ToInt32(customWrittenValue, o);
+            int b = BitConverter.ToInt32(customCapturedValue, o);
+            Assert.True(Math.Abs((long)a - b) <= 16, $"custom coeff {i}: {a} vs {b}");
+        }
+    }
+
+    [Fact]
+    public void GripAmbientLightParsesAndEncodes()
+    {
+        var grip = Catalog.Model(0x2132)!;
+        Assert.True(grip.HasLightShow);
+        Assert.False(Flip7.HasLightShow);
+
+        var d = new MessageDecoder();
+        var state = new AmbientLightState();
+        var baseline = Bytes("00 DD 01 00 01 00 28 00 00 00 00 0D 01 00 80 40 0D 01 00 8A 41 0D 01 00 B5 42 0D 01 00 B2 43 0D 01 00 81 46 0D 01 00 01 80 0D 04 00 01 FF FF FF");
+        var msg = Assert.IsType<Incoming.P4>(d.Feed(baseline).First());
+        Assert.True(P4Light.Merge(msg.Value, ref state));
+        Assert.Equal(new AmbientLightState { IsOn = true, Theme = 0x8A, Brightness = 53, Tempo = 50, Color = new LightRgb(255, 255, 255) }, state);
+
+        var offReply = Bytes("00 DD 01 00 01 00 28 00 00 00 00 0D 01 00 00 40 0D 01 00 FF 41 0D 01 00 35 42 0D 01 00 B2 43 0D 01 00 81 46 0D 01 00 01 80 0D 04 00 01 FF FF FF");
+        var offMsg = Assert.IsType<Incoming.P4>(d.Feed(offReply).First());
+        Assert.True(P4Light.Merge(offMsg.Value, ref state));
+        Assert.Equal(false, state.IsOn);
+        Assert.Equal((byte)0x8A, state.Theme);
+        Assert.Equal(53, state.Brightness);
+
+        Assert.Equal(new[] { Bytes("00 DD 02 00 01 00 05 00 00 0D 01 00 00") }, P4Light.SetPower(false).Packets);
+        Assert.Equal(new[] { Bytes("00 DD 02 00 01 00 05 00 00 0D 01 00 80") }, P4Light.SetPower(true).Packets);
+        Assert.Equal(new[] { Bytes("00 DD 02 00 01 00 05 00 41 0D 01 00 90") }, P4Light.SetBrightness(16).Packets);
+        Assert.Equal(new[] { Bytes("00 DD 02 00 01 00 05 00 42 0D 01 00 B2") }, P4Light.SetTempo(50).Packets);
+        Assert.Equal(new[] { Bytes("00 DD 02 00 01 00 05 00 40 0D 01 00 81") }, P4Light.SetTheme(0x81).Packets);
+        Assert.Equal(new[] { Bytes("00 DD 02 00 01 00 08 00 80 0D 04 00 01 00 66 FF") }, P4Light.SetColor(new LightRgb(0, 0x66, 0xFF)).Packets);
     }
 
     [Fact]
